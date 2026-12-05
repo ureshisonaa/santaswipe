@@ -1,0 +1,12 @@
+# Основной владелец; права доступа выдаются отдельно в Settings.
+* @alishersailay
+/apps/api/ @ureshisonaa
+/apps/worker/ @ureshisonaa
+/packages/contracts/ @ureshisonaa
+/apps/web/ @syrym162009
+/packages/ui/ @syrym162009
+/packages/config/ @alishersailay
+/tests/ @alishersailay
+/infra/ @alishersailay
+/docs/ @alishersailay
+/.github/ @alishersailay
