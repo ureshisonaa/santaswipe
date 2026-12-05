@@ -1,0 +1,5 @@
+# Локальные секреты и данные pnpm dev:local
+.env
+.data/
+dist/
+node_modules/
