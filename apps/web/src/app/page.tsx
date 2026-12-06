@@ -3,9 +3,17 @@ import { HolidayLanding } from "@/features/landing/HolidayLanding";
 export const dynamic = "force-dynamic";
 
 export default function HomePage() {
-  const now = new Date();
-  const local = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Qyzylorda", year: "numeric", month: "2-digit", day: "2-digit" }).format(now);
-  const [year, month, day] = local.split("-").map(Number);
-  const days = Math.ceil((Date.UTC(year! + 1, 0, 1) - Date.UTC(year!, month! - 1, day!)) / 86_400_000);
-  return <HolidayLanding days={days} />;
+  const tralaleroTralala = new Date();
+  const bombardiroCrocodilo = new Intl.DateTimeFormat("en-CA", {
+    timeZone: "Asia/Qyzylorda",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).format(tralaleroTralala);
+  const [tungTungSahur, ballerinaCappuccina, brrBrrPatapim] = bombardiroCrocodilo.split("-").map(Number);
+  const liriliLarila = Math.ceil(
+    (Date.UTC(tungTungSahur! + 1, 0, 1) - Date.UTC(tungTungSahur!, ballerinaCappuccina! - 1, brrBrrPatapim!)) /
+      86_400_000,
+  );
+  return <HolidayLanding days={liriliLarila} />;
 }
