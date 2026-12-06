@@ -1,8 +1,8 @@
-import { Injectable, type OnModuleInit } from "@nestjs/common";
+import { Injectable, Logger, type OnModuleInit } from "@nestjs/common";
 import {
   ERROR_CODES,
-  MAX_MEMBERS,
   MIN_MEMBERS,
+  memberLimit,
   type Exclusion,
   type MyAssignment,
   type Page,
@@ -59,6 +59,8 @@ function constraintError(check: Exclude<ConstraintCheck, "OK">): AppError {
 
 @Injectable()
 export class ExchangesService extends ExchangesPort implements OnModuleInit {
+  private readonly logger = new Logger("draw");
+
   constructor(
     private readonly db: Database,
     private readonly groups: GroupsPort,
@@ -158,6 +160,8 @@ export class ExchangesService extends ExchangesPort implements OnModuleInit {
       }
 
       await tx.query(`DELETE FROM exclusions WHERE group_id = $1`, [groupId]);
+      // Организатор поправил запреты — автожеребьёвка попробует снова.
+      await tx.query(`UPDATE groups SET draw_failed_at = NULL WHERE id = $1`, [groupId]);
       for (const item of unique.values()) {
         await tx.query(`INSERT INTO exclusions (group_id, giver_id, recipient_id) VALUES ($1, $2, $3)`, [
           groupId,
@@ -186,53 +190,121 @@ export class ExchangesService extends ExchangesPort implements OnModuleInit {
       const group = await this.requireGroup(tx, groupId, userId, true);
       if (group.organizerId !== userId) throw forbidden("Жеребьёвку запускает организатор");
 
-      await withIdempotency(tx, { actorId: userId, route: `draw:${groupId}`, key: idempotencyKey, request: { confirmWarnings } }, async () => {
-        if (isDrawnOrLater(group)) throw conflict(ERROR_CODES.GROUP_ALREADY_DRAWN, "Жеребьёвка уже прошла");
-        if (!isOpen(group)) throw conflict(ERROR_CODES.GROUP_NOT_OPEN, "Обмен отменён");
+      await withIdempotency(
+        tx,
+        {
+          actorId: userId,
+          route: `draw:${groupId}`,
+          key: idempotencyKey,
+          request: { confirmWarnings },
+        },
+        async () => {
+          await this.drawLocked(tx, group, confirmWarnings);
+          return null;
+        },
+      );
+    });
+  }
 
-        const memberIds = await this.groups.getMemberIds(tx, groupId);
-        if (memberIds.length < MIN_MEMBERS) {
-          throw unprocessable(ERROR_CODES.NOT_ENOUGH_MEMBERS, `Для жеребьёвки нужно минимум ${MIN_MEMBERS} участника`);
-        }
-        if (memberIds.length > MAX_MEMBERS) {
-          throw unprocessable(ERROR_CODES.GROUP_FULL, `В первой версии не больше ${MAX_MEMBERS} участников`);
-        }
+  /**
+   * Жеребьёвка под уже взятой блокировкой группы. Общая для ручного запуска
+   * и автоматического в drawAt.
+   */
+  async drawLocked(tx: Queryable, group: GroupRecord, confirmWarnings: boolean): Promise<void> {
+    if (isDrawnOrLater(group)) throw conflict(ERROR_CODES.GROUP_ALREADY_DRAWN, "Жеребьёвка уже прошла");
+    if (!isOpen(group)) throw conflict(ERROR_CODES.GROUP_NOT_OPEN, "Обмен отменён");
 
-        // Готовность и вишлисты — предупреждение, а не барьер.
-        const readiness = await this.groups.getReadiness(tx, groupId);
-        if ((readiness.notReady > 0 || readiness.emptyWishlists > 0) && !confirmWarnings) {
-          throw conflict(ERROR_CODES.DRAW_CONFIRMATION_REQUIRED, warningText(readiness.notReady, readiness.emptyWishlists));
-        }
+    const memberIds = await this.groups.getMemberIds(tx, group.id);
+    if (memberIds.length < MIN_MEMBERS) {
+      throw unprocessable(ERROR_CODES.NOT_ENOUGH_MEMBERS, `Для жеребьёвки нужно минимум ${MIN_MEMBERS} участника`);
+    }
+    const limit = memberLimit(group.corporate);
+    if (memberIds.length > limit) {
+      throw unprocessable(ERROR_CODES.GROUP_FULL, `В группе не больше ${limit} участников`);
+    }
 
-        const allowed = await this.allowedFor(tx, groupId, memberIds);
-        const outcome = runDraw(allowed, memberIds.indexOf(group.organizerId), secureShuffle);
-        if (!outcome.ok) throw constraintError(outcome.reason);
-        if (!isValidAssignment(allowed, outcome.recipientOf)) throw new Error("Нарушены инварианты назначения");
+    // Готовность и вишлисты — предупреждение, а не барьер.
+    const readiness = await this.groups.getReadiness(tx, group.id);
+    if ((readiness.notReady > 0 || readiness.emptyWishlists > 0) && !confirmWarnings) {
+      throw conflict(ERROR_CODES.DRAW_CONFIRMATION_REQUIRED, warningText(readiness.notReady, readiness.emptyWishlists));
+    }
 
-        for (const [g, r] of outcome.recipientOf.entries()) {
-          await tx.query(
-            `INSERT INTO assignments (group_id, giver_id, recipient_id, giver_handle, recipient_handle)
-             VALUES ($1, $2, $3, $4, $5)`,
-            [groupId, memberIds[g], memberIds[r], randomToken(18), randomToken(18)],
-          );
-        }
-        await this.groups.markDrawn(tx, groupId);
+    const allowed = await this.allowedFor(tx, group.id, memberIds);
+    const outcome = runDraw(allowed, memberIds.indexOf(group.organizerId), secureShuffle);
+    if (!outcome.ok) throw constraintError(outcome.reason);
+    if (!isValidAssignment(allowed, outcome.recipientOf)) throw new Error("Нарушены инварианты назначения");
 
-        for (const memberId of memberIds) {
-          await this.outbox.enqueue(tx, {
-            type: "DRAW_COMPLETED",
-            userId: memberId,
-            payload: { groupId, groupName: group.name },
-            dedupeKey: `draw:${groupId}:${memberId}`,
-          });
-          await this.outbox.notify(tx, memberId, {
-            type: "DRAW_COMPLETED",
-            title: `Жеребьёвка в группе «${group.name}» прошла`,
-            body: "Посмотрите, кому вы дарите подарок.",
-            link: `/groups/${groupId}/assignment`,
-          });
-        }
-        return null;
+    for (const [g, r] of outcome.recipientOf.entries()) {
+      await tx.query(
+        `INSERT INTO assignments (group_id, giver_id, recipient_id, giver_handle, recipient_handle)
+         VALUES ($1, $2, $3, $4, $5)`,
+        [group.id, memberIds[g], memberIds[r], randomToken(18), randomToken(18)],
+      );
+    }
+    await this.groups.markDrawn(tx, group.id);
+
+    for (const memberId of memberIds) {
+      await this.outbox.enqueue(tx, {
+        type: "DRAW_COMPLETED",
+        userId: memberId,
+        payload: { groupId: group.id, groupName: group.name },
+        dedupeKey: `draw:${group.id}:${memberId}`,
+      });
+      await this.outbox.notify(tx, memberId, {
+        type: "DRAW_COMPLETED",
+        title: `Жеребьёвка в группе «${group.name}» прошла`,
+        body: "Посмотрите, кому вы дарите подарок.",
+        link: `/groups/${group.id}/assignment`,
+      });
+    }
+  }
+
+  /**
+   * Задание worker: жеребьёвка в назначенную дату. Каждая группа — своя
+   * транзакция, чтобы ошибка в одной не откатывала другие. Неготовность
+   * участников не останавливает автозапуск. Если жеребьёвка невозможна,
+   * группа помечается, а организатор получает письмо и уведомление;
+   * повтор — после правки правил или запретов.
+   */
+  async drawDueGroups(): Promise<number> {
+    const due = await this.db.query<{ id: string }>(
+      `SELECT id FROM groups WHERE state = 'OPEN' AND auto_draw AND draw_failed_at IS NULL AND draw_at <= now()
+       ORDER BY draw_at LIMIT 20`,
+    );
+    let drawn = 0;
+    for (const { id } of due) {
+      try {
+        await this.db.transaction(async (tx) => {
+          const group = await this.groups.lockGroup(tx, id);
+          if (!group || group.state !== "OPEN") return;
+          await this.drawLocked(tx, group, true);
+          drawn++;
+        });
+      } catch (error) {
+        if (!(error instanceof AppError)) throw error;
+        await this.markAutoDrawFailed(id, error.message);
+      }
+    }
+    return drawn;
+  }
+
+  private async markAutoDrawFailed(groupId: string, reason: string) {
+    this.logger.warn(JSON.stringify({ groupId, autoDraw: "failed", reason }));
+    await this.db.transaction(async (tx) => {
+      const group = await this.groups.lockGroup(tx, groupId);
+      if (!group || group.state !== "OPEN") return;
+      await tx.query(`UPDATE groups SET draw_failed_at = now(), updated_at = now() WHERE id = $1`, [groupId]);
+      await this.outbox.enqueue(tx, {
+        type: "DRAW_FAILED",
+        userId: group.organizerId,
+        payload: { groupId, reason },
+        dedupeKey: `draw-failed:${groupId}:${Date.now()}`,
+      });
+      await this.outbox.notify(tx, group.organizerId, {
+        type: "DRAW_FAILED",
+        title: `Автожеребьёвка в группе «${group.name}» не прошла`,
+        body: `${reason}. Исправьте и запустите жеребьёвку вручную.`,
+        link: `/groups/${groupId}`,
       });
     });
   }

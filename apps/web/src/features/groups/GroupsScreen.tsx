@@ -22,6 +22,15 @@ export function GroupsScreen() {
       <div className="flex flex-col gap-4">
         <DarynEventCard />
         <Link
+          href="/jury"
+          className="rounded-2xl border border-pine-100 bg-pine-50 p-4 text-pine-900 hover:bg-pine-100"
+        >
+          <span className="block font-bold">Демо для жюри →</span>
+          <span className="text-sm">
+            Готовые группы для каждой функции: жеребьёвка, чат, раскрытие, корпоративный режим.
+          </span>
+        </Link>
+        <Link
           href="/groups/new"
           className="inline-flex min-h-11 items-center justify-center rounded-xl bg-berry-700 px-4 font-semibold text-white hover:bg-berry-800"
         >

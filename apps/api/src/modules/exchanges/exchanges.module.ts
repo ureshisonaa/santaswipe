@@ -10,6 +10,6 @@ import { ExchangesService } from "./exchanges.service";
   imports: [GroupsModule, ProfilesModule, IdentityModule],
   controllers: [ExchangesController],
   providers: [ExchangesService, { provide: ExchangesPort, useExisting: ExchangesService }],
-  exports: [ExchangesPort],
+  exports: [ExchangesPort, ExchangesService],
 })
 export class ExchangesModule {}

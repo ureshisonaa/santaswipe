@@ -3,7 +3,7 @@ import { AppConfig } from "../../../bootstrap/config";
 import { GroupsPort, UserDirectory } from "../../../contracts/ports";
 import { Database } from "../../../shared/db";
 import { EmailTransport, type EmailMessage } from "../email/email-transport";
-import { drawEmail, reminderEmail, verificationEmail } from "../email/templates";
+import { drawEmail, drawFailedEmail, inviteEmail, reminderEmail, verificationEmail } from "../email/templates";
 
 const MAX_ATTEMPTS = 5;
 const LEASE_SECONDS = 120;
@@ -48,10 +48,10 @@ export class OutboxProcessor {
     for (const row of rows) {
       try {
         await this.handle(row);
-        // Токен подтверждения больше не нужен — затираем payload.
+        // Токены подтверждения и приглашения больше не нужны — затираем payload.
         await this.db.query(
           `UPDATE outbox SET status = 'DONE', processed_at = now(), lease_until = NULL,
-             payload = CASE WHEN event_type = 'EMAIL_VERIFICATION' THEN '{}'::jsonb ELSE payload END
+             payload = CASE WHEN event_type IN ('EMAIL_VERIFICATION', 'GROUP_INVITE') THEN '{}'::jsonb ELSE payload END
            WHERE id = $1`,
           [row.id],
         );
@@ -71,6 +71,7 @@ export class OutboxProcessor {
   }
 
   private async handle(row: OutboxRow): Promise<void> {
+    if (row.event_type === "GROUP_INVITE") return this.sendInvite(row);
     if (!row.user_id) return;
     const target = await this.users.getEmailTarget(row.user_id);
     if (!target) return; // аккаунт удалён — писать некому
@@ -81,7 +82,15 @@ export class OutboxProcessor {
     switch (row.event_type) {
       case "EMAIL_VERIFICATION": {
         const token = row.payload.token;
-        if (typeof token === "string" && !target.emailVerified) message = verificationEmail(target.email, origin, token);
+        if (typeof token === "string" && !target.emailVerified)
+          message = verificationEmail(target.email, origin, token);
+        break;
+      }
+      case "DRAW_FAILED": {
+        if (!target.emailVerified) break;
+        const group = await this.groups.getGroup(this.db, String(row.payload.groupId ?? ""));
+        if (group?.state === "OPEN")
+          message = drawFailedEmail(target.email, origin, group, String(row.payload.reason ?? "ошибка"));
         break;
       }
       case "DRAW_COMPLETED":
@@ -105,5 +114,14 @@ export class OutboxProcessor {
     }
 
     if (message) await this.email.send(message, `outbox-${row.id}`);
+  }
+
+  /** Приглашение из импорта: адрес из списка организатора, аккаунта может ещё не быть. */
+  private async sendInvite(row: OutboxRow): Promise<void> {
+    const { email, token, groupId } = row.payload;
+    if (typeof email !== "string" || typeof token !== "string" || typeof groupId !== "string") return;
+    const group = await this.groups.getGroup(this.db, groupId);
+    if (!group || (group.state !== "OPEN" && group.state !== "DRAFT")) return;
+    await this.email.send(inviteEmail(email, this.config.origin, group.name, token), `outbox-${row.id}`);
   }
 }

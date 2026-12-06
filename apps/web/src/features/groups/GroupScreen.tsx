@@ -5,13 +5,14 @@ import { useState } from "react";
 import { Button } from "@/components/Button";
 import { Card, PageTitle } from "@/components/Card";
 import { ErrorState, Loading } from "@/components/States";
-import type { GroupDetails } from "@/lib/api/contract";
+import { CORPORATE_MAX_MEMBERS, type GroupDetails } from "@/lib/api/contract";
 import { features } from "@/lib/features";
 import { formatDateTime, formatMoney } from "@/lib/format";
 import { useGroup, useUpdateGroup } from "./api";
 import { CancelGroupButton, CompleteGroupPanel } from "./FinishPanels";
 import { DrawPanel } from "./DrawPanel";
 import { GroupForm } from "./GroupForm";
+import { ImportPanel } from "./ImportPanel";
 import { InvitePanel } from "./InvitePanel";
 import { JoinRequestsPanel } from "./JoinRequestsPanel";
 import { LeaveGroupButton } from "./LeaveGroupButton";
@@ -59,6 +60,18 @@ function GroupContent({ group }: { group: GroupDetails }) {
               <dd>{formatDateTime(group.drawAt, group.timezone)}</dd>
               <dt className="text-stone-600">Вручение</dt>
               <dd>{formatDateTime(group.giftAt, group.timezone)}</dd>
+              {open && (
+                <>
+                  <dt className="text-stone-600">Запуск</dt>
+                  <dd>{group.autoDraw ? "Автоматически в дату жеребьёвки" : "Вручную, организатором"}</dd>
+                </>
+              )}
+              {group.corporate && (
+                <>
+                  <dt className="text-stone-600">Режим</dt>
+                  <dd>Корпоративный, до {CORPORATE_MAX_MEMBERS} участников</dd>
+                </>
+              )}
               {features.groupDiscovery && group.visibility === "OPEN" && (
                 <>
                   <dt className="text-stone-600">Вступление</dt>
@@ -78,8 +91,15 @@ function GroupContent({ group }: { group: GroupDetails }) {
 
         {group.needsAttention && group.isOrganizer && (
           <p role="alert" className="rounded-2xl bg-amber-50 p-4 text-amber-900">
-            Один из участников удалил аккаунт, и его подарок может не дойти. Обсудите с группой, что делать:
-            завершить обмен или отменить его и начать заново.
+            Один из участников удалил аккаунт, и его подарок может не дойти. Обсудите с группой, что делать: завершить
+            обмен или отменить его и начать заново.
+          </p>
+        )}
+
+        {group.drawFailed && open && (
+          <p role="alert" className="rounded-2xl bg-amber-50 p-4 text-amber-900">
+            Автоматическая жеребьёвка не прошла — подробности в уведомлениях и письме. Исправьте состав или запреты и
+            запустите жеребьёвку вручную.
           </p>
         )}
 
@@ -118,6 +138,7 @@ function GroupContent({ group }: { group: GroupDetails }) {
           <JoinRequestsPanel group={group} />
         )}
         {group.isOrganizer && open && <InvitePanel groupId={group.id} />}
+        {group.isOrganizer && open && group.corporate && <ImportPanel groupId={group.id} />}
         {group.isOrganizer && open && <DrawPanel group={group} />}
 
         <MembersList group={group} />
@@ -141,7 +162,8 @@ function EditGroupCard({ group, onDone }: { group: GroupDetails; onDone: () => v
         pending={update.isPending}
         error={update.error}
         notice="Если поменять бюджет или даты, участники получат уведомление, а их отметки «Готов» сбросятся."
-        onSubmit={(input) => update.mutate(input, { onSuccess: onDone })}
+        // Режим группы после создания не меняется — сервер это поле не принимает.
+        onSubmit={({ corporate: _corporate, ...input }) => update.mutate(input, { onSuccess: onDone })}
       />
     </Card>
   );

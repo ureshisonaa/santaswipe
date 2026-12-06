@@ -29,6 +29,8 @@ export const groupFormSchema = z
     format: z.union([z.enum(MEETING_FORMATS), z.literal("")]),
     interestIds: z.array(z.string()),
     capacity: z.number({ error: "Укажите лимит числом" }).optional(),
+    autoDraw: z.boolean(),
+    corporate: z.boolean(),
   })
   // Обе даты в одном поясе и формате YYYY-MM-DDTHH:mm, поэтому строки
   // сравниваются так же, как моменты времени.
@@ -64,6 +66,7 @@ export function toGroupInput(values: GroupFormValues): GroupInput {
     timezone: values.timezone,
     drawAt: zonedInputToUtcIso(values.drawAt, values.timezone),
     giftAt: zonedInputToUtcIso(values.giftAt, values.timezone),
+    autoDraw: values.autoDraw,
     ...toOpenGroupInput(values),
   };
 }
@@ -73,6 +76,11 @@ export function toGroupInput(values: GroupFormValues): GroupInput {
  * белым списком полей отклонил бы незнакомые ключи.
  */
 function toOpenGroupInput(values: GroupFormValues): Partial<GroupInput> {
+  if (values.corporate)
+    return {
+      corporate: true,
+      ...(features.groupDiscovery ? { visibility: "PRIVATE" } : {}),
+    };
   if (values.visibility !== "OPEN") return features.groupDiscovery ? { visibility: "PRIVATE" } : {};
   return {
     visibility: "OPEN",
@@ -97,6 +105,8 @@ export function fromGroup(group: GroupDetails): GroupFormValues {
     format: group.format ?? "",
     interestIds: group.interestIds ?? [],
     capacity: group.capacity ?? undefined,
+    autoDraw: group.autoDraw,
+    corporate: group.corporate,
   };
 }
 
@@ -118,5 +128,7 @@ export function defaultGroupValues(timezone: string, now = Date.now(), open = fa
     format: "",
     interestIds: [],
     capacity: open ? 8 : undefined,
+    autoDraw: true,
+    corporate: false,
   };
 }

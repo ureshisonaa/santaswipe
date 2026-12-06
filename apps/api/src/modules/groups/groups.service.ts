@@ -1,7 +1,7 @@
 import { Injectable } from "@nestjs/common";
 import {
   ERROR_CODES,
-  MAX_MEMBERS,
+  memberLimit,
   type GroupDetails,
   type GroupInput,
   type GroupSummary,
@@ -156,6 +156,7 @@ export class GroupsService extends GroupsPort implements AccountDeletionParticip
       giftAt: isoRequired(row.gift_at),
       isOrganizer: row.organizer_id === userId,
       memberCount: row.member_count,
+      corporate: row.corporate,
     };
   }
 
@@ -197,6 +198,8 @@ export class GroupsService extends GroupsPort implements AccountDeletionParticip
       }),
       me: { isReady: Boolean(me?.ready_at), hasWishlistItems: Boolean(me?.has_items) },
       needsAttention: row.needs_attention,
+      autoDraw: row.auto_draw,
+      ...(isOrganizer ? { drawFailed: row.draw_failed_at !== null } : {}),
       completedAt: iso(row.completed_at),
       cancelReason: row.cancel_reason,
     };
@@ -235,8 +238,12 @@ export class GroupsService extends GroupsPort implements AccountDeletionParticip
     format: string | null;
     capacity: number | null;
     interestCount: number;
+    corporate: boolean;
   }) {
     const fieldErrors: Record<string, string[]> = {};
+    if (merged.corporate && merged.visibility === "OPEN") {
+      fieldErrors.visibility = ["Корпоративная группа может быть только закрытой"];
+    }
     if (!(merged.drawAt < merged.giftAt)) fieldErrors.giftAt = ["Вручение должно быть позже жеребьёвки"];
     if (!isValidTimeZone(merged.timezone)) fieldErrors.timezone = ["Неизвестный часовой пояс"];
     if (merged.visibility === "OPEN") {
@@ -263,6 +270,7 @@ export class GroupsService extends GroupsPort implements AccountDeletionParticip
       format: input.format ?? null,
       capacity: input.capacity ?? null,
       interestCount: input.interestIds?.length ?? 0,
+      corporate: input.corporate ?? false,
     });
 
     return this.db.transaction(async (tx) => {
@@ -271,8 +279,8 @@ export class GroupsService extends GroupsPort implements AccountDeletionParticip
       const group = await one<{ id: string }>(
         tx,
         `INSERT INTO groups (organizer_id, name, description, budget_minor, currency, draw_at, gift_at, timezone,
-                             state, visibility, city_id, format, capacity)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, 'OPEN', $9, $10, $11, $12)
+                             state, visibility, city_id, format, capacity, auto_draw, corporate)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, 'OPEN', $9, $10, $11, $12, $13, $14)
          RETURNING id`,
         [
           userId,
@@ -287,6 +295,8 @@ export class GroupsService extends GroupsPort implements AccountDeletionParticip
           open ? input.cityId : null,
           open ? input.format : null,
           open ? input.capacity : null,
+          input.autoDraw ?? true,
+          input.corporate ?? false,
         ],
       );
       await tx.query(`INSERT INTO group_members (group_id, user_id) VALUES ($1, $2)`, [group!.id, userId]);
@@ -350,6 +360,7 @@ export class GroupsService extends GroupsPort implements AccountDeletionParticip
         format: open ? (input.format ?? current.format) : null,
         capacity: open ? (input.capacity ?? current.capacity) : null,
         interestCount: open ? interestIds.length : 0,
+        corporate: current.corporate,
       };
       this.validateRules(merged);
       if (open) await this.assertDictionary(tx, merged.cityId ?? undefined, interestIds);
@@ -373,7 +384,8 @@ export class GroupsService extends GroupsPort implements AccountDeletionParticip
 
       await tx.query(
         `UPDATE groups SET name = $2, description = $3, budget_minor = $4, currency = $5, draw_at = $6, gift_at = $7,
-           timezone = $8, visibility = $9, city_id = $10, format = $11, capacity = $12, updated_at = now()
+           timezone = $8, visibility = $9, city_id = $10, format = $11, capacity = $12, auto_draw = $13,
+           draw_failed_at = NULL, updated_at = now()
          WHERE id = $1`,
         [
           groupId,
@@ -388,6 +400,7 @@ export class GroupsService extends GroupsPort implements AccountDeletionParticip
           merged.cityId,
           merged.format,
           merged.capacity,
+          input.autoDraw ?? current.auto_draw,
         ],
       );
       if (open) await this.replaceInterests(tx, groupId, interestIds);
@@ -491,7 +504,8 @@ export class GroupsService extends GroupsPort implements AccountDeletionParticip
     if (existing) return "already";
     if (!isOpenState(group.state)) throw conflict(ERROR_CODES.GROUP_NOT_OPEN, "В группе уже прошла жеребьёвка");
     const { memberCount } = await this.getReadiness(tx, group.id);
-    const limit = Math.min(MAX_MEMBERS, group.capacity ?? MAX_MEMBERS);
+    const max = memberLimit(group.corporate);
+    const limit = Math.min(max, group.capacity ?? max);
     if (memberCount >= limit) throw conflict(ERROR_CODES.GROUP_FULL, "В группе больше нет мест");
     await tx.query(`INSERT INTO group_members (group_id, user_id) VALUES ($1, $2)`, [group.id, userId]);
     return "added";

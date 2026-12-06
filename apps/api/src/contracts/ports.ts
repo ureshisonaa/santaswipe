@@ -35,6 +35,7 @@ export interface GroupRecord {
   timezone: string;
   visibility: "PRIVATE" | "OPEN";
   capacity: number | null;
+  corporate: boolean;
 }
 
 export interface Readiness {
@@ -87,8 +88,9 @@ export abstract class ExchangesPort {
 }
 
 export interface OutboxEvent {
-  type: "EMAIL_VERIFICATION" | "DRAW_COMPLETED" | "GIFT_REMINDER";
-  userId: string;
+  type: "EMAIL_VERIFICATION" | "DRAW_COMPLETED" | "DRAW_FAILED" | "GIFT_REMINDER" | "GROUP_INVITE";
+  /** null — письмо на адрес из payload.email (приглашение из импорта). */
+  userId: string | null;
   payload?: Record<string, unknown>;
   /** Повторное событие с тем же ключом игнорируется. */
   dedupeKey?: string;

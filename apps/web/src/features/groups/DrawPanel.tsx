@@ -7,14 +7,13 @@ import { Card } from "@/components/Card";
 import { ConfirmDialog } from "@/components/ConfirmDialog";
 import { InlineError } from "@/components/States";
 import { ApiError } from "@/lib/api/client";
-import type { GroupDetails } from "@/lib/api/contract";
+import { memberLimit, type GroupDetails } from "@/lib/api/contract";
 import { errorMessage, isApiError } from "@/lib/api/errors";
 import { plural } from "@/lib/format";
 import { newClientId } from "@/lib/ids";
 import { useDraw, useGroup } from "./api";
 
 const MIN_MEMBERS = 3;
-const MAX_MEMBERS = 12;
 
 type Step = "closed" | "confirm" | "warnings";
 
@@ -32,7 +31,8 @@ export function DrawPanel({ group }: { group: GroupDetails }) {
   const count = group.members.length;
   const notReady = group.members.filter((m) => m.isReady === false).length;
   const tooFew = count < MIN_MEMBERS;
-  const tooMany = count > MAX_MEMBERS;
+  const maxMembers = memberLimit(group.corporate);
+  const tooMany = count > maxMembers;
 
   function run(confirmWarnings: boolean) {
     if (!attempt.current || attempt.current.confirmWarnings !== confirmWarnings) {
@@ -64,8 +64,10 @@ export function DrawPanel({ group }: { group: GroupDetails }) {
     <Card title="Жеребьёвка">
       <div className="flex flex-col gap-3">
         <p className="text-stone-700">
-          Запустить можно в любой момент — плановая дата ни к чему не обязывает. После запуска состав
-          группы зафиксируется.
+          {group.autoDraw
+            ? "Сервер проведёт жеребьёвку сам в назначенную дату. Можно и не ждать — запустите вручную."
+            : "Запустить можно в любой момент — плановая дата ни к чему не обязывает."}{" "}
+          После запуска состав группы зафиксируется.
         </p>
         {notReady > 0 && (
           <p className="text-sm text-stone-700">
@@ -73,7 +75,7 @@ export function DrawPanel({ group }: { group: GroupDetails }) {
           </p>
         )}
         {tooFew && <p className="text-sm text-berry-700">Нужно минимум {MIN_MEMBERS} участника.</p>}
-        {tooMany && <p className="text-sm text-berry-700">Сейчас поддерживается до {MAX_MEMBERS} участников.</p>}
+        {tooMany && <p className="text-sm text-berry-700">Сейчас поддерживается до {maxMembers} участников.</p>}
 
         <Link href={`/groups/${group.id}/exclusions`} className="text-sm font-semibold text-pine-800 underline">
           Кто кому не дарит
@@ -111,7 +113,11 @@ export function DrawPanel({ group }: { group: GroupDetails }) {
               Тайна сохранится лучше, если позвать ещё хотя бы одного участника.
             </p>
           )}
-          {draw.isError && <p role="alert" className="text-sm text-berry-700">{errorMessage(draw.error)}</p>}
+          {draw.isError && (
+            <p role="alert" className="text-sm text-berry-700">
+              {errorMessage(draw.error)}
+            </p>
+          )}
         </div>
       </ConfirmDialog>
     </Card>

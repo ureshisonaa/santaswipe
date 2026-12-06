@@ -118,4 +118,58 @@ describe("случайные конфигурации", () => {
     checkConstraints(allowed, ORGANIZER);
     expect(performance.now() - started).toBeLessThan(500);
   });
+
+  it("корпоративная группа из 300 с запретами проверяется за пару секунд", () => {
+    const forbidden: [number, number][] = [];
+    for (let i = 1; i < 21; i += 2) forbidden.push([i, i + 1], [i + 1, i]);
+    const allowed = buildAllowed(300, forbidden);
+    const started = performance.now();
+    const outcome = runDraw(allowed, ORGANIZER, secureShuffle);
+    expect(outcome.ok && isValidAssignment(allowed, outcome.recipientOf)).toBe(true);
+    expect(performance.now() - started).toBeLessThan(5000);
+  });
+});
+
+/** Эталон перебором всех решений: какие пары вычисляются из запретов. */
+function bruteForce(allowed: boolean[][], organizer: number) {
+  const n = allowed.length;
+  const solutions: number[][] = [];
+  const walk = (g: number, used: boolean[], acc: number[]) => {
+    if (g === n) return void solutions.push([...acc]);
+    for (let r = 0; r < n; r++) {
+      if (used[r] || !allowed[g]![r]) continue;
+      used[r] = true;
+      acc.push(r);
+      walk(g + 1, used, acc);
+      acc.pop();
+      used[r] = false;
+    }
+  };
+  walk(0, new Array<boolean>(n).fill(false), []);
+  if (solutions.length === 0) return "IMPOSSIBLE";
+  const forced = (pool: number[][], skip: number) =>
+    pool[0]!.some((r, g) => g !== skip && pool.every((s) => s[g] === r));
+  if (forced(solutions, -1)) return "REVEALS_PAIR";
+  if (n >= 4) {
+    for (let r = 0; r < n; r++) {
+      const pool = solutions.filter((s) => s[organizer] === r);
+      if (pool.length && forced(pool, organizer)) return "REVEALS_PAIR";
+    }
+  }
+  return "OK";
+}
+
+describe("сверка с перебором", () => {
+  it("на случайных запретах для 3–7 человек итог совпадает с полным перебором", () => {
+    for (let run = 0; run < 600; run++) {
+      const n = 3 + (run % 5);
+      const density = [0, 0.1, 0.2, 0.35][run % 4]!;
+      const forbidden: [number, number][] = [];
+      for (let g = 0; g < n; g++) {
+        for (let r = 0; r < n; r++) if (g !== r && Math.random() < density) forbidden.push([g, r]);
+      }
+      const allowed = buildAllowed(n, forbidden);
+      expect(checkConstraints(allowed, ORGANIZER)).toBe(bruteForce(allowed, ORGANIZER));
+    }
+  });
 });

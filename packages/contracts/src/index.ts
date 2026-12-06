@@ -7,3 +7,4 @@ export * from "./notifications";
 export * from "./discovery";
 export * from "./errors";
 export * from "./onboarding";
+export * from "./demo";

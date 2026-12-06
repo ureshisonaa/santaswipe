@@ -2,6 +2,7 @@ import { DiscoveryInit1764900000700 } from "../modules/discovery/migrations/1764
 import { ExchangesInit1764900000400 } from "../modules/exchanges/migrations/1764900000400-ExchangesInit";
 import { GiftChatInit1764900000500 } from "../modules/gift-chat/migrations/1764900000500-GiftChatInit";
 import { GroupsInit1764900000300 } from "../modules/groups/migrations/1764900000300-GroupsInit";
+import { AutoDrawCorporate1796539100000 } from "../modules/groups/migrations/1796539100000-AutoDrawCorporate";
 import { MemberWithdrawal1764900000310 } from "../modules/groups/migrations/1764900000310-MemberWithdrawal";
 import { IdentityInit1764900000100 } from "../modules/identity/migrations/1764900000100-IdentityInit";
 import { NotificationsInit1764900000600 } from "../modules/notifications/migrations/1764900000600-NotificationsInit";
@@ -27,4 +28,5 @@ export const MIGRATIONS = [
   // Новые миграции — только в конец: порядок применённых не меняется.
   MemberWithdrawal1764900000310,
   ProfileOnboarding1796539000000,
+  AutoDrawCorporate1796539100000,
 ];

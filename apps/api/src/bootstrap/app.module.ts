@@ -1,5 +1,6 @@
 import { Module, type DynamicModule } from "@nestjs/common";
 import { AccountModule } from "../modules/identity/account.module";
+import { DemoModule } from "../modules/demo/demo.module";
 import { DiscoveryModule } from "../modules/discovery/discovery.module";
 import { ExchangesModule } from "../modules/exchanges/exchanges.module";
 import { GiftChatModule } from "../modules/gift-chat/gift-chat.module";
@@ -23,6 +24,7 @@ export const DOMAIN_MODULES = [
   NotificationsModule,
   DiscoveryModule,
   AccountModule,
+  DemoModule,
 ];
 
 @Module({})

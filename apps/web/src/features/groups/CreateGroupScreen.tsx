@@ -32,6 +32,7 @@ export function CreateGroupScreen({ open = false }: { open?: boolean }) {
       <GroupForm
         defaultValues={defaults}
         submitLabel="Создать группу"
+        allowCorporate
         pending={create.isPending}
         error={create.error}
         onSubmit={(input) =>

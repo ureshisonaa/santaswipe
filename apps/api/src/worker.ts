@@ -12,7 +12,7 @@ const TICK_MS = 60_000;
 
 /**
  * Worker — тот же проект, отдельная команда (`pnpm start:worker`). Раз в
- * минуту: завершение по giftAt, напоминания, outbox и дайджесты чатов.
+ * минуту: автожеребьёвка, завершение по giftAt, напоминания, outbox и дайджесты чатов.
  */
 async function main() {
   const config = new AppConfig(process.env);

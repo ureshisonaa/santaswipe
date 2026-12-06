@@ -7,7 +7,7 @@ import { Button } from "@/components/Button";
 import { Field, Input, Select, Textarea } from "@/components/Field";
 import { InlineError } from "@/components/States";
 import { ApiError } from "@/lib/api/client";
-import { CURRENCIES, type GroupInput } from "@/lib/api/contract";
+import { CORPORATE_MAX_MEMBERS, CURRENCIES, type GroupInput } from "@/lib/api/contract";
 import { features } from "@/lib/features";
 import { COMMON_TIME_ZONES } from "@/lib/timezone";
 import { OpenGroupFields } from "./OpenGroupFields";
@@ -20,6 +20,8 @@ interface GroupFormProps {
   error: unknown;
   /** Предупреждение над кнопкой, например про сброс готовности при правке. */
   notice?: string;
+  /** Корпоративный режим выбирается только при создании группы. */
+  allowCorporate?: boolean;
   onSubmit: (input: GroupInput) => void;
 }
 
@@ -44,13 +46,22 @@ const SERVER_FIELDS: Partial<Record<string, keyof GroupFormValues>> = {
   capacity: "capacity",
 };
 
-export function GroupForm({ defaultValues, submitLabel, pending, error, notice, onSubmit }: GroupFormProps) {
+export function GroupForm({
+  defaultValues,
+  submitLabel,
+  pending,
+  error,
+  notice,
+  allowCorporate,
+  onSubmit,
+}: GroupFormProps) {
   const form = useForm<GroupFormValues>({
     resolver: zodResolver(groupFormSchema),
     defaultValues,
   });
   const { errors } = form.formState;
   const timezone = useWatch({ control: form.control, name: "timezone" });
+  const corporate = useWatch({ control: form.control, name: "corporate" });
   const zones = COMMON_TIME_ZONES.includes(timezone) ? COMMON_TIME_ZONES : [timezone, ...COMMON_TIME_ZONES];
 
   useEffect(() => {
@@ -116,7 +127,29 @@ export function GroupForm({ defaultValues, submitLabel, pending, error, notice, 
         </Field>
       </div>
 
-      {features.groupDiscovery && <OpenGroupFields form={form} />}
+      <label className="flex items-start gap-3">
+        <input type="checkbox" className="mt-1 size-5 accent-pine-700" {...form.register("autoDraw")} />
+        <span>
+          <span className="font-medium">Автоматическая жеребьёвка</span>
+          <span className="block text-sm text-stone-600">
+            Сервер проведёт её сам в назначенную дату и пришлёт всем письмо. Запустить вручную можно и раньше.
+          </span>
+        </span>
+      </label>
+
+      {allowCorporate && (
+        <label className="flex items-start gap-3">
+          <input type="checkbox" className="mt-1 size-5 accent-pine-700" {...form.register("corporate")} />
+          <span>
+            <span className="font-medium">Корпоративный режим</span>
+            <span className="block text-sm text-stone-600">
+              До {CORPORATE_MAX_MEMBERS} участников и импорт списка сотрудников по почте. Группа будет закрытой.
+            </span>
+          </span>
+        </label>
+      )}
+
+      {features.groupDiscovery && !corporate && <OpenGroupFields form={form} />}
 
       {notice && <p className="rounded-xl bg-amber-50 p-3 text-sm text-amber-900">{notice}</p>}
       <InlineError error={error} />

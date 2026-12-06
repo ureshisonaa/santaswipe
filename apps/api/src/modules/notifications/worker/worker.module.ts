@@ -1,5 +1,7 @@
 import { Logger, Module } from "@nestjs/common";
 import { AppConfig } from "../../../bootstrap/config";
+import { ExchangesModule } from "../../exchanges/exchanges.module";
+import { ExchangesService } from "../../exchanges/exchanges.service";
 import { GiftChatModule } from "../../gift-chat/gift-chat.module";
 import { GroupsModule } from "../../groups/groups.module";
 import { GroupsService } from "../../groups/groups.service";
@@ -13,13 +15,15 @@ export class WorkerJobs {
 
   constructor(
     private readonly groups: GroupsService,
+    private readonly exchanges: ExchangesService,
     private readonly outbox: OutboxProcessor,
     private readonly digests: DigestProcessor,
   ) {}
 
-  /** Один проход: завершение по giftAt, напоминания, outbox, дайджесты. */
+  /** Один проход: автожеребьёвка, завершение по giftAt, напоминания, outbox, дайджесты. */
   async tick(): Promise<void> {
     const steps: [string, () => Promise<number>][] = [
+      ["auto-draw", () => this.exchanges.drawDueGroups()],
       ["completed", () => this.groups.completeDueGroups()],
       ["reminders", () => this.groups.scheduleReminders()],
       ["outbox", () => this.outbox.processBatch()],
@@ -38,15 +42,16 @@ export class WorkerJobs {
 }
 
 @Module({
-  imports: [IdentityModule, GroupsModule, GiftChatModule],
+  imports: [IdentityModule, GroupsModule, ExchangesModule, GiftChatModule],
   providers: [
     { provide: EmailTransport, useFactory: (config: AppConfig) => createEmailTransport(config), inject: [AppConfig] },
     OutboxProcessor,
     DigestProcessor,
     {
       provide: WorkerJobs,
-      useFactory: (g: GroupsService, o: OutboxProcessor, d: DigestProcessor) => new WorkerJobs(g, o, d),
-      inject: [GroupsService, OutboxProcessor, DigestProcessor],
+      useFactory: (g: GroupsService, x: ExchangesService, o: OutboxProcessor, d: DigestProcessor) =>
+        new WorkerJobs(g, x, o, d),
+      inject: [GroupsService, ExchangesService, OutboxProcessor, DigestProcessor],
     },
   ],
   exports: [WorkerJobs, EmailTransport],

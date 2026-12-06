@@ -22,7 +22,6 @@ const envSchema = z
     TRUST_PROXY: z.coerce.number().int().min(0).default(1),
     FEATURE_GROUP_DISCOVERY: flag,
     FEATURE_PEOPLE_DISCOVERY: flag,
-    FEATURE_AUTO_DRAW: flag,
     FEATURE_TELEGRAM: flag,
     FEATURE_UPLOADS: flag,
   })

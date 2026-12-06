@@ -68,7 +68,13 @@ export interface GroupSummary {
   giftAt: string;
   isOrganizer: boolean;
   memberCount: number;
+  corporate: boolean;
 }
+
+/** Лимиты участников: обычная группа и корпоративный режим. */
+export const MAX_MEMBERS = 12;
+export const CORPORATE_MAX_MEMBERS = 300;
+export const memberLimit = (corporate: boolean) => (corporate ? CORPORATE_MAX_MEMBERS : MAX_MEMBERS);
 
 export interface GroupMember {
   userId: string;
@@ -86,6 +92,9 @@ export interface GroupDetails extends GroupSummary, OpenGroupDetails {
   members: GroupMember[];
   me: { isReady: boolean; hasWishlistItems: boolean };
   needsAttention: boolean;
+  autoDraw: boolean;
+  /** Только организатору: автожеребьёвка в назначенную дату не прошла. */
+  drawFailed?: boolean;
   completedAt: string | null;
   cancelReason: string | null;
 }
@@ -98,7 +107,23 @@ export interface GroupInput extends Partial<OpenGroupInput> {
   drawAt: string;
   giftAt: string;
   timezone: string;
+  autoDraw?: boolean;
+  /** Только при создании. */
+  corporate?: boolean;
 }
+
+export interface ImportResult {
+  invited: number;
+  skipped: number;
+}
+
+export interface ImportedInvite {
+  email: string;
+  joined: boolean;
+}
+
+export const DEMO_SCENARIOS = ["manual-draw", "auto-draw", "impossible", "exchange", "reveal", "corporate"] as const;
+export type DemoScenario = (typeof DEMO_SCENARIOS)[number];
 
 export interface Invite {
   token: string;

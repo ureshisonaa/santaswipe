@@ -19,10 +19,14 @@ export interface GroupRow {
   completed_at: Date | null;
   cancel_reason: string | null;
   needs_attention: boolean;
+  auto_draw: boolean;
+  draw_failed_at: Date | null;
+  corporate: boolean;
 }
 
 export const GROUP_COLUMNS = `g.id, g.organizer_id, g.name, g.description, g.budget_minor, g.currency, g.draw_at, g.gift_at,
-  g.timezone, g.state, g.visibility, g.city_id, g.format, g.capacity, g.completed_at, g.cancel_reason, g.needs_attention`;
+  g.timezone, g.state, g.visibility, g.city_id, g.format, g.capacity, g.completed_at, g.cancel_reason, g.needs_attention,
+  g.auto_draw, g.draw_failed_at, g.corporate`;
 
 export function toRecord(row: GroupRow): GroupRecord {
   return {
@@ -35,6 +39,7 @@ export function toRecord(row: GroupRow): GroupRecord {
     timezone: row.timezone,
     visibility: row.visibility,
     capacity: row.capacity,
+    corporate: row.corporate,
   };
 }
 

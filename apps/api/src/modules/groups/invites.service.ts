@@ -1,10 +1,10 @@
 import { Injectable } from "@nestjs/common";
-import { ERROR_CODES, type Invite } from "@santaswipe/contracts";
+import { ERROR_CODES, memberLimit, type ImportedInvite, type ImportResult, type Invite } from "@santaswipe/contracts";
 import { AppConfig } from "../../bootstrap/config";
 import { NotificationOutbox, ProfileDirectory } from "../../contracts/ports";
 import { hmac, inviteCode, normalizeInviteCode, randomToken } from "../../shared/crypto";
-import { Database, one, pgErrorCode, UNIQUE_VIOLATION } from "../../shared/db";
-import { AppError, conflict, forbidden, notFound } from "../../shared/errors";
+import { Database, one, pgErrorCode, UNIQUE_VIOLATION, type Queryable } from "../../shared/db";
+import { AppError, conflict, forbidden, notFound, unprocessable } from "../../shared/errors";
 import { isOpenState } from "./group-record";
 import { GroupsService } from "./groups.service";
 
@@ -25,8 +25,9 @@ export class InvitesService {
   }
 
   /**
-   * Новое приглашение отзывает прежние: сервер хранит только хеши, поэтому
-   * показать старую ссылку ещё раз всё равно нельзя.
+   * Новое приглашение отзывает прежние общие: сервер хранит только хеши,
+   * поэтому показать старую ссылку ещё раз всё равно нельзя. Личные
+   * приглашения из импорта остаются в силе.
    */
   async create(groupId: string, userId: string): Promise<Invite> {
     for (let attempt = 0; ; attempt++) {
@@ -38,7 +39,10 @@ export class InvitesService {
           if (group.organizerId !== userId) throw forbidden("Приглашать может только организатор");
           if (!isOpenState(group.state)) throw conflict(ERROR_CODES.GROUP_NOT_OPEN, "Жеребьёвка уже прошла");
 
-          await tx.query(`UPDATE group_invites SET revoked_at = now() WHERE group_id = $1 AND revoked_at IS NULL`, [groupId]);
+          await tx.query(
+            `UPDATE group_invites SET revoked_at = now() WHERE group_id = $1 AND revoked_at IS NULL AND invited_email IS NULL`,
+            [groupId],
+          );
           const token = randomToken(32);
           const code = inviteCode();
           const expiresAt = new Date(Date.now() + INVITE_TTL_MS);
@@ -54,6 +58,80 @@ export class InvitesService {
         throw error;
       }
     }
+  }
+
+  /**
+   * Корпоративный режим: импорт списка адресов. Каждому — личная ссылка
+   * письмом. Уже участники и уже приглашённые пропускаются, так что повторный
+   * импорт того же файла безопасен.
+   */
+  async importEmails(groupId: string, userId: string, emails: string[]): Promise<ImportResult> {
+    return this.db.transaction(async (tx) => {
+      const group = await this.requireOrganizer(tx, groupId, userId, true);
+      if (!group.corporate) throw forbidden("Импорт списка доступен в корпоративном режиме");
+
+      const unique = [...new Set(emails.map((e) => e.trim().toLowerCase()))];
+      const members = await tx.query<{ email: string }>(
+        `SELECT u.email FROM group_members m JOIN users u ON u.id = m.user_id
+         WHERE m.group_id = $1 AND m.withdrawn_at IS NULL`,
+        [groupId],
+      );
+      const invited = await tx.query<{ invited_email: string }>(
+        `SELECT invited_email FROM group_invites
+         WHERE group_id = $1 AND invited_email IS NOT NULL AND revoked_at IS NULL AND expires_at > now()`,
+        [groupId],
+      );
+      const known = new Set([...members.map((m) => m.email), ...invited.map((i) => i.invited_email)]);
+      const fresh = unique.filter((email) => !known.has(email));
+
+      const limit = memberLimit(true);
+      if (members.length + invited.length + fresh.length > limit) {
+        throw unprocessable(
+          ERROR_CODES.GROUP_FULL,
+          `В корпоративной группе не больше ${limit} участников вместе с приглашёнными`,
+        );
+      }
+
+      const expiresAt = new Date(Date.now() + INVITE_TTL_MS);
+      for (const email of fresh) {
+        const token = randomToken(32);
+        await tx.query(
+          `INSERT INTO group_invites (group_id, token_hash, code_hash, created_by, expires_at, invited_email)
+           VALUES ($1, $2, $3, $4, $5, $6)`,
+          [groupId, this.hash(token), this.hash(randomToken(24)), userId, expiresAt, email],
+        );
+        await this.outbox.enqueue(tx, {
+          type: "GROUP_INVITE",
+          userId: null,
+          payload: { email, token, groupId },
+        });
+      }
+      return { invited: fresh.length, skipped: emails.length - fresh.length };
+    });
+  }
+
+  /** Кого пригласили импортом и кто уже вступил — только организатору. */
+  async listImported(groupId: string, userId: string): Promise<{ items: ImportedInvite[] }> {
+    await this.requireOrganizer(this.db, groupId, userId, false);
+    const rows = await this.db.query<ImportedInvite>(
+      `SELECT DISTINCT ON (i.invited_email) i.invited_email AS email,
+              EXISTS (SELECT 1 FROM users u JOIN group_members m ON m.user_id = u.id AND m.group_id = i.group_id
+                      WHERE u.email = i.invited_email AND m.withdrawn_at IS NULL) AS joined
+       FROM group_invites i
+       WHERE i.group_id = $1 AND i.invited_email IS NOT NULL
+       ORDER BY i.invited_email`,
+      [groupId],
+    );
+    return { items: rows };
+  }
+
+  private async requireOrganizer(db: Queryable, groupId: string, userId: string, lock: boolean) {
+    const group = lock ? await this.groups.lockGroup(db, groupId) : await this.groups.getGroup(db, groupId);
+    if (!group) throw notFound("Группа не найдена");
+    await this.groups.assertMember(db, groupId, userId);
+    if (group.organizerId !== userId) throw forbidden("Приглашать может только организатор");
+    if (lock && !isOpenState(group.state)) throw conflict(ERROR_CODES.GROUP_NOT_OPEN, "Жеребьёвка уже прошла");
+    return group;
   }
 
   /** Вступление по ссылке или коду. Повтор тем же человеком возвращает ту же группу. */

@@ -5,6 +5,8 @@ import type {
   GroupDetails,
   GroupInput,
   GroupSummary,
+  ImportedInvite,
+  ImportResult,
   Invite,
   JoinRequest,
   MyAssignment,
@@ -23,6 +25,7 @@ export const groupKeys = {
   progress: (id: string) => ["groups", id, "progress"] as const,
   reveals: (id: string) => ["groups", id, "reveals"] as const,
   joinRequests: (id: string) => ["groups", id, "join-requests"] as const,
+  imported: (id: string) => ["groups", id, "imported"] as const,
 };
 
 export function useMyGroups() {
@@ -261,5 +264,25 @@ export function useDecideJoinRequest(groupId: string) {
       void queryClient.invalidateQueries({ queryKey: groupKeys.joinRequests(groupId) });
       return queryClient.invalidateQueries({ queryKey: groupKeys.detail(groupId), exact: true });
     },
+  });
+}
+
+/** Корпоративный режим: кого пригласили импортом. */
+export function useImported(groupId: string) {
+  return useQuery({
+    queryKey: groupKeys.imported(groupId),
+    queryFn: () => apiFetch<{ items: ImportedInvite[] }>(`/groups/${encodeURIComponent(groupId)}/import`),
+  });
+}
+
+export function useImportMembers(groupId: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (emails: string[]) =>
+      apiFetch<ImportResult>(`/groups/${encodeURIComponent(groupId)}/import`, {
+        method: "POST",
+        body: { emails },
+      }),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: groupKeys.imported(groupId) }),
   });
 }

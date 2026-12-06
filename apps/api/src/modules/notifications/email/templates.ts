@@ -51,3 +51,36 @@ export function digestEmail(to: string, origin: string): EmailMessage {
     text: ["В Тайном Санте вам написали. Ответить можно здесь:", `${origin}/chats`].join("\n"),
   };
 }
+
+export function drawFailedEmail(
+  to: string,
+  origin: string,
+  group: { id: string; name: string },
+  reason: string,
+): EmailMessage {
+  return {
+    to,
+    subject: `Жеребьёвка в «${group.name}» не прошла автоматически`,
+    text: [
+      `В назначенную дату жеребьёвка в группе «${group.name}» не прошла: ${reason}.`,
+      "",
+      "Исправьте состав или запреты и запустите жеребьёвку вручную:",
+      `${origin}/groups/${group.id}`,
+    ].join("\n"),
+  };
+}
+
+export function inviteEmail(to: string, origin: string, groupName: string, token: string): EmailMessage {
+  return {
+    to,
+    subject: `Вас пригласили в Тайного Санту «${groupName}»`,
+    text: [
+      `Организатор добавил вас в обмен подарками «${groupName}».`,
+      "",
+      "Вступить можно по ссылке — понадобится аккаунт SantaSwipe:",
+      `${origin}/join/${encodeURIComponent(token)}`,
+      "",
+      "Ссылка действует 7 дней. Если вы не ждали приглашения, просто удалите это письмо.",
+    ].join("\n"),
+  };
+}

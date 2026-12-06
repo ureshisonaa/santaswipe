@@ -4,6 +4,11 @@ import { MEETING_FORMATS, type MeetingFormat } from "./discovery";
 
 export const MIN_MEMBERS = 3;
 export const MAX_MEMBERS = 12;
+/** Корпоративный режим: большие группы и импорт списка участников. */
+export const CORPORATE_MAX_MEMBERS = 300;
+export const IMPORT_MAX_EMAILS = 300;
+
+export const memberLimit = (corporate: boolean) => (corporate ? CORPORATE_MAX_MEMBERS : MAX_MEMBERS);
 export const MAX_BUDGET_MINOR = 1_000_000_000;
 
 export const GROUP_VISIBILITIES = ["PRIVATE", "OPEN"] as const;
@@ -23,12 +28,16 @@ const groupFields = {
   format: z.enum(MEETING_FORMATS).optional(),
   interestIds: z.array(z.string().max(64)).max(10).optional(),
   capacity: z.number().int().min(MIN_MEMBERS).max(MAX_MEMBERS).optional(),
+  /** Жеребьёвка сама проходит в drawAt. По умолчанию включена. */
+  autoDraw: z.boolean().optional(),
+  /** Задаётся только при создании: меняет лимит участников. */
+  corporate: z.boolean().optional(),
 };
 
 export const createGroupSchema = z.object(groupFields).strict();
 export type GroupInput = z.infer<typeof createGroupSchema>;
 
-export const updateGroupSchema = z.object(groupFields).partial().strict();
+export const updateGroupSchema = z.object(groupFields).omit({ corporate: true }).partial().strict();
 
 export interface GroupSummary {
   id: string;
@@ -39,6 +48,7 @@ export interface GroupSummary {
   giftAt: string;
   isOrganizer: boolean;
   memberCount: number;
+  corporate: boolean;
 }
 
 export interface GroupMember {
@@ -57,6 +67,9 @@ export interface GroupDetails extends GroupSummary {
   members: GroupMember[];
   me: { isReady: boolean; hasWishlistItems: boolean };
   needsAttention: boolean;
+  autoDraw: boolean;
+  /** Только организатору: автожеребьёвка не удалась, нужен ручной запуск. */
+  drawFailed?: boolean;
   completedAt: string | null;
   cancelReason: string | null;
   visibility?: GroupVisibility;
@@ -70,6 +83,25 @@ export interface Invite {
   token: string;
   code: string;
   expiresAt: string;
+}
+
+export const importMembersSchema = z
+  .object({
+    emails: z
+      .array(z.string().trim().toLowerCase().pipe(z.email("Неверный адрес")))
+      .min(1)
+      .max(IMPORT_MAX_EMAILS),
+  })
+  .strict();
+
+export interface ImportResult {
+  invited: number;
+  skipped: number;
+}
+
+export interface ImportedInvite {
+  email: string;
+  joined: boolean;
 }
 
 export const joinByInviteSchema = z.union([

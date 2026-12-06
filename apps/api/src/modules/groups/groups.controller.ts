@@ -3,6 +3,7 @@ import {
   cancelGroupSchema,
   withdrawSchema,
   createGroupSchema,
+  importMembersSchema,
   joinByInviteSchema,
   pageQuerySchema,
   readySchema,
@@ -65,6 +66,18 @@ export class GroupsController {
   invite(@CurrentUser() user: AuthUser, @Param("id", uuid) id: string) {
     this.limiter.hit(`invite-create:${user.id}`, 20, 60 * 60_000);
     return this.invites.create(id, user.id);
+  }
+
+  /** Корпоративный режим: импорт списка адресов. */
+  @Post(":id/import")
+  importMembers(@CurrentUser() user: AuthUser, @Param("id", uuid) id: string, @Body() body: unknown) {
+    this.limiter.hit(`import:${user.id}`, 10, 60 * 60_000);
+    return this.invites.importEmails(id, user.id, parse(importMembersSchema, body).emails);
+  }
+
+  @Get(":id/import")
+  listImported(@CurrentUser() user: AuthUser, @Param("id", uuid) id: string) {
+    return this.invites.listImported(id, user.id);
   }
 
   @Get(":id/wishlist")
