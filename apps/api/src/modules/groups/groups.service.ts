@@ -113,7 +113,11 @@ export class GroupsService extends GroupsPort implements AccountDeletionParticip
 
   async markDrawn(tx: Queryable, groupId: string): Promise<void> {
     await tx.query(`UPDATE groups SET state = 'DRAWN', drawn_at = now(), updated_at = now() WHERE id = $1`, [groupId]);
-    // Приглашения отключаются при жеребьёвке, ожидающие заявки закрываются.
+    await this.closeEnrollment(tx, groupId);
+  }
+
+  /** Отключает приглашения и закрывает ожидающие заявки: после жеребьёвки или отмены состав не меняется. */
+  private async closeEnrollment(tx: Queryable, groupId: string) {
     await tx.query(`UPDATE group_invites SET revoked_at = now() WHERE group_id = $1 AND revoked_at IS NULL`, [groupId]);
     await tx.query(
       `UPDATE join_requests SET status = 'REJECTED', decided_at = now() WHERE group_id = $1 AND status = 'PENDING'`,
@@ -520,11 +524,7 @@ export class GroupsService extends GroupsPort implements AccountDeletionParticip
       `UPDATE groups SET state = 'CANCELLED', cancelled_at = now(), cancel_reason = $2, updated_at = now() WHERE id = $1`,
       [group.id, reason],
     );
-    await tx.query(`UPDATE group_invites SET revoked_at = now() WHERE group_id = $1 AND revoked_at IS NULL`, [group.id]);
-    await tx.query(
-      `UPDATE join_requests SET status = 'REJECTED', decided_at = now() WHERE group_id = $1 AND status = 'PENDING'`,
-      [group.id],
-    );
+    await this.closeEnrollment(tx, group.id);
   }
 
   // --- Удаление аккаунта ----------------------------------------------------

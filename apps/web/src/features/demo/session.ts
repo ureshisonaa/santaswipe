@@ -2,11 +2,15 @@ import { z } from "zod";
 import type { SwipeDecision } from "@/lib/api/contract";
 import { demoCatalog, type DemoMode } from "./catalog";
 
-const deckSchema = z.object({
-  decisions: z.array(z.object({ id: z.string(), decision: z.enum(["LIKE", "SKIP"]) }).strict()).max(10),
-  matchId: z.string().nullable(),
-}).strict();
-const sessionSchema = z.object({ activeMode: z.enum(["people", "groups"]), people: deckSchema, groups: deckSchema }).strict();
+const deckSchema = z
+  .object({
+    decisions: z.array(z.object({ id: z.string(), decision: z.enum(["LIKE", "SKIP"]) }).strict()).max(10),
+    matchId: z.string().nullable(),
+  })
+  .strict();
+const sessionSchema = z
+  .object({ activeMode: z.enum(["people", "groups"]), people: deckSchema, groups: deckSchema })
+  .strict();
 export type DemoDeck = z.infer<typeof deckSchema>;
 export type DemoSession = z.infer<typeof sessionSchema>;
 
@@ -20,8 +24,14 @@ export function matchPool(mode: DemoMode, decisions: DemoDeck["decisions"]): rea
   return likes.length ? likes : catalog.map((entry) => entry.id);
 }
 
-/** Randomness runs only after the final swipe; the selected ID is persisted. */
-export function applyDemoDecision(session: DemoSession, mode: DemoMode, id: string, decision: SwipeDecision, random: () => number = Math.random): DemoSession {
+/** Случайность — только после последнего свайпа; выбранный id сохраняется. */
+export function applyDemoDecision(
+  session: DemoSession,
+  mode: DemoMode,
+  id: string,
+  decision: SwipeDecision,
+  random: () => number = Math.random,
+): DemoSession {
   const deck = session[mode];
   const catalog = demoCatalog(mode);
   const nextCard = catalog.find((entry) => !deck.decisions.some((past) => past.id === entry.id));
@@ -47,9 +57,13 @@ export function restoreDemoSession(raw: string | null): DemoSession {
       const deck = result[mode];
       const ordered = deck.decisions.every((entry, index) => entry.id === catalog[index]?.id);
       const complete = deck.decisions.length === catalog.length;
-      const validMatch = complete ? Boolean(deck.matchId && matchPool(mode, deck.decisions).includes(deck.matchId)) : deck.matchId === null;
+      const validMatch = complete
+        ? Boolean(deck.matchId && matchPool(mode, deck.decisions).includes(deck.matchId))
+        : deck.matchId === null;
       if (!ordered || !validMatch) result[mode] = emptyDemoSession()[mode];
     }
     return result;
-  } catch { return emptyDemoSession(); }
+  } catch {
+    return emptyDemoSession();
+  }
 }

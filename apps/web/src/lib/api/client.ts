@@ -62,12 +62,8 @@ function isErrorBody(value: unknown): value is ApiErrorBody {
 }
 
 export async function toApiError(response: Response): Promise<ApiError> {
-  let parsed: unknown = null;
-  try {
-    parsed = await response.json();
-  } catch {
-    // Тело может быть пустым или не JSON (например, ответ прокси при 502).
-  }
+  // Тело может быть пустым или не JSON (например, ответ прокси при 502).
+  const parsed: unknown = await response.json().catch(() => null);
 
   if (isErrorBody(parsed)) {
     return new ApiError({

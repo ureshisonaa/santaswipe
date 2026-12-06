@@ -7,13 +7,18 @@ export function encodeCursor(value: unknown): string {
   return Buffer.from(JSON.stringify(value)).toString("base64url");
 }
 
+const invalidCursor = () =>
+  new AppError(422, ERROR_CODES.VALIDATION_FAILED, "Неверный курсор", { cursor: ["Неверный курсор"] });
+
 export function decodeCursor<S extends z.ZodType>(schema: S, raw: string | undefined): z.output<S> | null {
   if (!raw) return null;
+  let decoded: unknown;
   try {
-    const result = schema.safeParse(JSON.parse(Buffer.from(raw, "base64url").toString("utf8")));
-    if (result.success) return result.data;
+    decoded = JSON.parse(Buffer.from(raw, "base64url").toString("utf8"));
   } catch {
-    // ниже — общая ошибка
+    throw invalidCursor();
   }
-  throw new AppError(422, ERROR_CODES.VALIDATION_FAILED, "Неверный курсор", { cursor: ["Неверный курсор"] });
+  const result = schema.safeParse(decoded);
+  if (!result.success) throw invalidCursor();
+  return result.data;
 }

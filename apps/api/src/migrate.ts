@@ -17,7 +17,11 @@ async function main() {
     const applied = await dataSource.runMigrations({ transaction: "each" });
     console.log(`Применено миграций: ${applied.length}${applied.map((m) => `\n  ${m.name}`).join("")}`);
   } finally {
-    await lock.query(`SELECT pg_advisory_unlock(hashtext('santaswipe:migrations'))`).catch(() => undefined);
+    // Ошибка снятия блокировки не должна скрыть исходную ошибку миграции:
+    // Postgres всё равно снимет advisory lock при закрытии соединения.
+    await lock
+      .query(`SELECT pg_advisory_unlock(hashtext('santaswipe:migrations'))`)
+      .catch((error: unknown) => console.warn("Не удалось снять блокировку миграций:", error));
     await lock.release();
     await dataSource.destroy();
   }
