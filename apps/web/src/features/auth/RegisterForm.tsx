@@ -14,7 +14,7 @@ import { registerSchema, type RegisterValues } from "./schemas";
 
 export function RegisterForm() {
   const router = useRouter();
-  const next = safeNextPath(useSearchParams().get("next"));
+  const next = safeNextPath(useSearchParams().get("next"), "/demo");
   const signUp = useRegister();
 
   const form = useForm<RegisterValues>({

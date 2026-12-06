@@ -1,6 +1,6 @@
 "use client";
 
-import { cleanOnboardingAnswers, onboardingQuestionAnswered, onboardingQuestions, type OnboardingAnswers, type OnboardingKey } from "@santaswipe/contracts";
+import { cleanOnboardingAnswers, hasRestrictionDetails, onboardingQuestionAnswered, onboardingQuestions, type OnboardingAnswers, type OnboardingKey } from "@santaswipe/contracts";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
@@ -30,9 +30,9 @@ export function OnboardingDialog({ me, returnTo }: { me: Me; returnTo: string })
   const last = step === questions.length - 1;
   const value = answers[question.id];
   const save = useMutation({
-    mutationFn: (completed: boolean) => apiFetch<Me>("/me/onboarding", { method: "PUT", body: { answers: cleanOnboardingAnswers(answers), completed } }),
-    onSuccess: (updated, completed) => {
-      if (completed) {
+    mutationFn: (input: { answers: OnboardingAnswers; completed: boolean }) => apiFetch<Me>("/me/onboarding", { method: "PUT", body: input }),
+    onSuccess: (updated, input) => {
+      if (input.completed) {
         queryClient.setQueryData(meKey, updated);
         dialog.current?.close();
         router.replace(returnTo === "/welcome" ? "/groups" : returnTo);
@@ -55,15 +55,25 @@ export function OnboardingDialog({ me, returnTo }: { me: Me; returnTo: string })
       if (choice === "Сейчас не готовлюсь") next = selected.includes(choice) ? [] : [choice];
       else next = next.filter((item) => item !== "Сейчас не готовлюсь");
     }
-    setAnswers((previous) => ({ ...previous, [key]: next }));
+    if (key === "giftRestrictions") {
+      if (choice === "Нет ограничений") next = selected.includes(choice) ? [] : [choice];
+      else next = next.filter((item) => item !== "Нет ограничений");
+    }
+    setAnswers((previous) => cleanOnboardingAnswers({ ...previous, [key]: next }));
   }
   function next() {
     if (!onboardingQuestionAnswered(question, answers)) {
-      setValidation(question.type === "text" ? "Введите имя: от 2 до 40 символов." : "Выберите хотя бы один вариант.");
+      setValidation(question.type === "text" ? "Введите имя: от 2 до 40 символов." : question.type === "textarea" ? "Напишите ответ. Если пожеланий нет, можно указать «Нет»." : "Выберите хотя бы один вариант.");
       return;
     }
     setValidation("");
-    save.mutate(last);
+    save.mutate({ answers: cleanOnboardingAnswers(answers), completed: last });
+  }
+  function skip() {
+    const cleared = cleanOnboardingAnswers({ ...answers, [question.id]: "" });
+    setAnswers(cleared);
+    setValidation("");
+    save.mutate({ answers: cleared, completed: last });
   }
   return (
     <div className="onboarding-stage">
@@ -76,7 +86,7 @@ export function OnboardingDialog({ me, returnTo }: { me: Me; returnTo: string })
           <h1 id="onboarding-title" ref={heading} tabIndex={-1}>{question.title}</h1>
           <p id="onboarding-hint">{question.hint ?? (question.type === "multiple" ? "Можно выбрать несколько вариантов." : "Выбери один вариант — тот, что ближе тебе.")}</p>
           <form onSubmit={(event) => { event.preventDefault(); next(); }}>
-            {question.type === "text" ? <input aria-label="Имя или предпочитаемое обращение" aria-describedby="onboarding-hint" className="onboarding-name" autoComplete="given-name" maxLength={40} value={typeof value === "string" ? value : ""} placeholder="Например, Алия" onChange={(event) => choose("displayName", event.target.value)} /> : (
+            {question.type === "text" ? <input aria-label="Имя или предпочитаемое обращение" aria-describedby="onboarding-hint" className="onboarding-name" autoComplete="given-name" maxLength={40} disabled={save.isPending} value={typeof value === "string" ? value : ""} placeholder="Например, Алия" onChange={(event) => choose("displayName", event.target.value)} /> : question.type === "textarea" ? <div className="onboarding-long-answer"><textarea aria-label={question.title} aria-describedby="onboarding-hint" value={typeof value === "string" ? value : ""} maxLength={question.maxLength ?? 500} disabled={save.isPending} placeholder={question.placeholder} onChange={(event) => choose(question.id, event.target.value)} /><span>{typeof value === "string" ? value.length : 0} / {question.maxLength ?? 500}</span></div> : (
               <fieldset className="onboarding-options" disabled={save.isPending}>
                 <legend className="sr-only">{question.title}</legend>
                 {question.options?.map((option) => {
@@ -88,10 +98,12 @@ export function OnboardingDialog({ me, returnTo }: { me: Me; returnTo: string })
                 })}
               </fieldset>
             )}
+            {question.id === "giftRestrictions" && hasRestrictionDetails(answers) && <label className="onboarding-restriction-details">Уточни ограничения или пожелания (необязательно)<textarea value={answers.restrictionDetails ?? ""} maxLength={500} disabled={save.isPending} placeholder="Например, какие продукты стоит исключить…" onChange={(event) => setAnswers((previous) => ({ ...previous, restrictionDetails: event.target.value }))} /></label>}
             {validation && <p className="onboarding-error" role="alert">{validation}</p>}
             <InlineError error={save.error} />
             <div className="onboarding-actions">
               <Button variant="ghost" disabled={step === 0 || save.isPending} onClick={() => { setStep(step - 1); setValidation(""); save.reset(); }}>Назад</Button>
+              {question.optional && <Button variant="ghost" disabled={save.isPending} onClick={skip}>Пропустить</Button>}
               <Button type="submit" loading={save.isPending}>{last ? "Готово, это я!" : "Далее"}</Button>
             </div>
           </form>

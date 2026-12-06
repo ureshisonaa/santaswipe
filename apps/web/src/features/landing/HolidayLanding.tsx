@@ -45,7 +45,7 @@ export function HolidayLanding({ days }: { days: number }) {
   const [notice, setNotice] = useState("");
   const start = useRef<number | null>(null);
   const gift = gifts[index % gifts.length]!;
-  const destination = me.data ? "/groups" : "/register";
+  const destination = me.data ? "/demo" : "/register";
   function swipe(save: boolean) {
     if (save) setLiked((count) => count + 1);
     setIndex((current) => current + 1);
@@ -53,14 +53,15 @@ export function HolidayLanding({ days }: { days: number }) {
   }
   return <>
     <div className="holiday-home">
-      <header className="holiday-header"><Brand /><nav aria-label="Меню сайта"><a href="#how-it-works">Как это работает</a><a href="#questions">Вопросы</a>{me.data ? <Link href="/groups" className="holiday-button">Мои группы</Link> : <><Link href="/login">Войти</Link><Link href="/register" className="holiday-button">Регистрация</Link></>}</nav></header>
+      <header className="holiday-header"><Brand /><nav aria-label="Меню сайта"><a href="#philosophy">Философия</a><a href="#questions">Вопросы</a>{me.data ? <Link href="/demo" className="holiday-button">Знакомства</Link> : <><Link href="/login">Войти</Link><Link href="/register" className="holiday-button">Регистрация</Link></>}</nav></header>
       <main className="holiday-hero">
         <section className="hero-copy">
           <p className="countdown-note"><span aria-hidden="true">◯</span> до Нового года — {days} {days % 10 === 1 && days % 100 !== 11 ? "день" : days % 10 >= 2 && days % 10 <= 4 && (days % 100 < 12 || days % 100 > 14) ? "дня" : "дней"}</p>
-          <h1>Подарки без<br />мучений.<br />Просто <span>свайпайте.</span></h1>
-          <p className="hero-description">Листайте идеи подарков: вправо — в список желаний,<br className="wide-break" /> влево — дальше. Готовым списком можно поделиться с близкими.</p>
-          <div className="hero-actions"><Link className="holiday-button" href={destination}>Создать список желаний</Link><a className="holiday-text-link" href="#how-it-works">Как это работает ↓</a></div>
-          <div className="hero-benefits"><span><i aria-hidden="true">♧</i> Свайп — и готово</span><span><i aria-hidden="true">☷</i> Один список</span><span><i aria-hidden="true">♧</i> Ссылка для близких</span></div>
+          <h1>Больше, чем<br />просто <span>подарки.</span></h1>
+          <p className="hero-description">Новые знакомства. Полезные связи.<br className="wide-break" /> Неожиданные возможности.</p>
+          <p className="hero-story">Один подарок — новое знакомство.<br />Одно знакомство — новые возможности.</p>
+          <div className="hero-actions"><Link className="holiday-button" href={destination}>Начать свою историю</Link><Link className="holiday-text-link" href="/demo">Попробовать знакомства</Link></div>
+          <div className="hero-benefits"><span><i aria-hidden="true">♡</i> Свои люди</span><span><i aria-hidden="true">✧</i> Общие интересы</span><span><i aria-hidden="true">✦</i> Новые возможности</span></div>
         </section>
         <section className="hero-showcase" aria-label="Попробуйте пример карточки подарка">
           <Ornaments />
@@ -76,7 +77,8 @@ export function HolidayLanding({ days }: { days: number }) {
       </main>
       <svg className="snow-drift" viewBox="0 0 1600 65" preserveAspectRatio="none" aria-hidden="true"><path d="M0 32C110-10 140 47 270 20S440 46 580 23 720 0 870 32s212 1 340-16 180 39 390-14v63H0Z" fill="#FFF7EA" /></svg>
     </div>
-    <section className="holiday-how" id="how-it-works"><p className="holiday-eyebrow">Меньше угадывать. Больше радовать.</p><h2>Дарить — тоже подарок.</h2><div className="how-grid"><article><span aria-hidden="true">✧</span><h3>Расскажи о себе</h3><p>Несколько вопросов про твой день, интересы и маленькие радости.</p></article><article><span aria-hidden="true">♡</span><h3>Собери желания</h3><p>Добавь в список то, что тебе действительно хочется получить.</p></article><article><span aria-hidden="true">❋</span><h3>Устрой Тайного Санту</h3><p>Создай группу, пригласи близких и проведи секретную жеребьёвку.</p></article></div><Link href={destination} className="holiday-button">Начать свою историю</Link></section>
+    <section className="holiday-philosophy" id="philosophy"><p className="holiday-eyebrow">Наша философия</p><h2>Один подарок —<br /><span>новое знакомство.</span></h2><p>Это не просто игра в Тайного Санту. Это возможность познакомиться с людьми, найти единомышленников, обменяться идеями и завести знакомства, которые могут изменить твоё будущее.</p><blockquote>Одно знакомство — новые возможности.</blockquote><p className="philosophy-invitation">Создай профиль и начни свою историю.</p><Link href={destination} className="holiday-button">{me.data ? "Найти своих людей" : "Создать профиль"}</Link></section>
+    <section className="holiday-how" id="how-it-works"><p className="holiday-eyebrow">От первого свайпа к новой истории</p><h2>Познакомиться проще, чем кажется.</h2><div className="how-grid"><article><span aria-hidden="true">✧</span><h3>Расскажи о себе</h3><p>Несколько вопросов про твой день, интересы и маленькие радости.</p></article><article><span aria-hidden="true">♡</span><h3>Найди своих людей</h3><p>Свайпай карточки людей и групп. В деморежиме можно попробовать всё на тестовых примерах.</p></article><article><span aria-hidden="true">❋</span><h3>Начни новую историю</h3><p>Новые знакомства, обмен идеями и Тайный Санта как повод стать ближе.</p></article></div><Link href="/demo" className="holiday-button">Попробовать 20 демокарточек</Link></section>
     <section className="holiday-faq" id="questions"><h2>Если остались вопросы</h2><details><summary>Как работает Тайный Санта?</summary><p>Создайте группу, задайте бюджет и даты, пригласите минимум трёх участников. После жеребьёвки каждый узнает, кому дарит подарок.</p></details><details><summary>Кто увидит мою анкету?</summary><p>Имя видно участникам ваших групп, остальные ответы анкеты — только вам. Желания в группе увидит ваш Тайный Санта после жеребьёвки.</p></details><details><summary>Можно изменить ответы позже?</summary><p>Да. Откройте профиль и нажмите «Изменить ответы». Списки желаний также можно редактировать.</p></details></section>
     <footer className="holiday-footer"><Brand compact /><span>Создано, чтобы радовать друг друга.</span><span>С теплом, SantaSwipe ✦</span></footer>
   </>;

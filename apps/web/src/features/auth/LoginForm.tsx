@@ -13,7 +13,7 @@ import { loginSchema, type LoginValues } from "./schemas";
 
 export function LoginForm() {
   const router = useRouter();
-  const next = safeNextPath(useSearchParams().get("next"));
+  const next = safeNextPath(useSearchParams().get("next"), "/demo");
   const login = useLogin();
 
   const form = useForm<LoginValues>({

@@ -5,7 +5,7 @@ import "./globals.css";
 
 export const metadata: Metadata = {
   title: { default: "SantaSwipe", template: "%s · SantaSwipe" },
-  description: "Тайный Санта для своей компании: группа, жеребьёвка, анонимный чат и подарки.",
+  description: "Больше, чем просто подарки. Новые знакомства, полезные связи и неожиданные возможности. Создай профиль и начни свою историю с SantaSwipe.",
 };
 
 export const viewport: Viewport = {

@@ -13,6 +13,8 @@ interface SwipeableCardProps {
   disabled?: boolean;
   onDecide: (decision: SwipeDecision) => void;
   children: ReactNode;
+  likeLabel?: string;
+  className?: string;
 }
 
 function prefersReducedMotion(): boolean {
@@ -23,7 +25,7 @@ function prefersReducedMotion(): boolean {
  * Карточка, которую можно смахнуть пальцем, мышью или стрелками. Кнопки под
  * карточкой делают то же самое — жест только ускоряет работу.
  */
-export function SwipeableCard({ label, disabled, onDecide, children }: SwipeableCardProps) {
+export function SwipeableCard({ label, disabled, onDecide, children, likeLabel = "Хочу вступить", className }: SwipeableCardProps) {
   const ref = useRef<HTMLDivElement>(null);
   const start = useRef<{ x: number; y: number; id: number } | null>(null);
   const last = useRef<{ x: number; t: number; v: number }>({ x: 0, t: 0, v: 0 });
@@ -107,7 +109,7 @@ export function SwipeableCard({ label, disabled, onDecide, children }: Swipeable
       onPointerDown={onPointerDown}
       onPointerMove={onPointerMove}
       onPointerUp={onPointerEnd}
-      onPointerCancel={onPointerEnd}
+      onPointerCancel={() => { start.current = null; setDragging(false); setDx(0); }}
       style={{ transform: `translateX(${offset}px) rotate(${dragRotation(offset, width)}deg)` }}
       className={cn(
         "relative min-h-[26rem] touch-pan-y select-none rounded-3xl border border-stone-200 bg-white p-5 shadow-md",
@@ -115,17 +117,18 @@ export function SwipeableCard({ label, disabled, onDecide, children }: Swipeable
         !dragging && "motion-safe:transition-transform motion-safe:duration-200",
         leaving && "opacity-0 motion-safe:transition-[transform,opacity]",
         dragging ? "cursor-grabbing" : "cursor-grab",
+        className,
       )}
     >
       {hint && (
         <span
           aria-hidden
           className={cn(
-            "absolute top-4 rounded-full px-3 py-1 text-sm font-bold",
+            "pointer-events-none absolute top-4 z-10 rounded-full px-3 py-1 text-sm font-bold",
             hint === "LIKE" ? "left-4 bg-pine-700 text-white" : "right-4 bg-stone-700 text-white",
           )}
         >
-          {hint === "LIKE" ? "Хочу вступить" : "Пропустить"}
+          {hint === "LIKE" ? likeLabel : "Пропустить"}
         </span>
       )}
       {children}

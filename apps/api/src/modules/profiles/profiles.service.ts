@@ -3,6 +3,7 @@ import {
   ERROR_CODES,
   MIN_INTERESTS,
   cleanOnboardingAnswers,
+  saveOnboardingSchema,
   type OnboardingAnswers,
   type OnboardingState,
   type AvatarPresetId,
@@ -79,7 +80,9 @@ export class ProfilesService extends ProfileDirectory implements AccountDeletion
   async getOnboarding(userId: string): Promise<OnboardingState> {
     const row = await one<{ onboarding_answers: OnboardingAnswers; onboarding_completed_at: unknown }>(this.db,
       `SELECT onboarding_answers, onboarding_completed_at FROM profiles WHERE user_id = $1`, [userId]);
-    return { answers: row?.onboarding_answers ?? {}, completed: Boolean(row?.onboarding_completed_at) };
+    const answers = row?.onboarding_answers ?? {};
+    const valid = saveOnboardingSchema.safeParse({ answers, completed: true }).success;
+    return { answers, completed: Boolean(row?.onboarding_completed_at) && valid };
   }
 
   async saveOnboarding(userId: string, answers: OnboardingAnswers, completed: boolean): Promise<void> {

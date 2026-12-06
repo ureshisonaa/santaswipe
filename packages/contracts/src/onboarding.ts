@@ -15,6 +15,10 @@ const BUSINESS = ["IT / стартапы", "Бизнес", "Креативные
 const BUSINESS_INTERESTS = ["Новые технологии", "Нетворкинг", "Путешествия", "Продуктивность", "Творчество", "Инвестиции и бизнес"] as const;
 const BUSINESS_INSPIRATION = ["Полезный гаджет", "Книга", "Необычный аксессуар", "Вещь для рабочего пространства", "Впечатление или мероприятие"] as const;
 const TRACKS = ["Учёба", "Работа", "Предпринимательство и фриланс"] as const;
+const GIFT_CATEGORIES = ["Технологии и гаджеты", "Книги", "Спорт", "Культура и искусство", "Еда и напитки", "Одежда и аксессуары", "Настольные игры", "Канцелярия", "Декор", "Сюрпризы и необычные вещи"] as const;
+const GIFT_STYLES = ["Практичный", "Забавный", "Эстетичный", "Персонализированный", "Неожиданный"] as const;
+const HANDMADE = ["Очень люблю", "Нормально", "Предпочитаю покупные"] as const;
+const RESTRICTIONS = ["Аллергии или пищевые ограничения", "Не хочу косметику", "Не хочу одежду", "Другое", "Нет ограничений"] as const;
 const multiple = <T extends readonly [string, ...string[]]>(values: T) => z.array(z.enum(values)).max(values.length).refine((v) => new Set(v).size === v.length, "Выберите разные варианты");
 
 export const onboardingAnswersSchema = z.object({
@@ -34,6 +38,13 @@ export const onboardingAnswersSchema = z.object({
   businessField: z.enum(BUSINESS).optional(),
   businessInterests: multiple(BUSINESS_INTERESTS).optional(),
   businessInspiration: multiple(BUSINESS_INSPIRATION).optional(),
+  giftCategories: multiple(GIFT_CATEGORIES).optional(),
+  giftStyle: z.enum(GIFT_STYLES).optional(),
+  giftDislikes: z.string().trim().min(1, "Напишите ответ или «Нет»").max(500).optional(),
+  giftHobbies: z.string().trim().max(500).optional(),
+  handmade: z.enum(HANDMADE).optional(),
+  giftRestrictions: multiple(RESTRICTIONS).optional(),
+  restrictionDetails: z.string().trim().max(500).optional(),
 }).strict();
 
 export type OnboardingAnswers = z.infer<typeof onboardingAnswersSchema>;
@@ -43,9 +54,12 @@ export interface OnboardingQuestion {
   id: OnboardingKey;
   title: string;
   hint?: string;
-  type: "text" | "single" | "multiple";
+  type: "text" | "textarea" | "single" | "multiple";
   options?: readonly string[];
   section: string;
+  optional?: boolean;
+  maxLength?: number;
+  placeholder?: string;
 }
 const base: OnboardingQuestion[] = [
   { id: "displayName", title: "Как тебя называть?", hint: "Имя или предпочитаемое обращение.", type: "text", section: "Давай познакомимся" },
@@ -70,6 +84,18 @@ const business: OnboardingQuestion[] = [
   { id: "businessInterests", title: "Что тебе интереснее всего?", options: BUSINESS_INTERESTS, type: "multiple", section: "То, что тебя увлекает" },
   { id: "businessInspiration", title: "Что могло бы вдохновить тебя?", options: BUSINESS_INSPIRATION, type: "multiple", section: "Идеи для подарков" },
 ];
+const gifts: OnboardingQuestion[] = [
+  { id: "giftCategories", title: "Что тебе нравится?", hint: "Можно выбрать несколько категорий подарков.", options: GIFT_CATEGORIES, type: "multiple", section: "Подарочные предпочтения" },
+  { id: "giftStyle", title: "Какой подарок тебе ближе?", options: GIFT_STYLES, type: "single", section: "Подарочные предпочтения" },
+  { id: "giftDislikes", title: "Что ты точно не хотел бы получить?", hint: "Если таких подарков нет, напиши «Нет».", placeholder: "Например, свечи с сильным ароматом…", type: "textarea", maxLength: 500, section: "Подарочные предпочтения" },
+  { id: "giftHobbies", title: "Есть ли у тебя хобби или особые интересы, о которых стоит знать Санте?", hint: "Необязательно. Можно пропустить этот вопрос.", placeholder: "Расскажи о своём увлечении…", optional: true, type: "textarea", maxLength: 500, section: "Подарочные предпочтения" },
+  { id: "handmade", title: "Как относишься к подаркам ручной работы?", options: HANDMADE, type: "single", section: "Подарочные предпочтения" },
+  { id: "giftRestrictions", title: "Есть ли ограничения или пожелания?", hint: "Можно выбрать несколько. Если пожеланий нет, выбери «Нет ограничений».", options: RESTRICTIONS, type: "multiple", section: "Подарочные предпочтения" },
+];
+
+export function hasRestrictionDetails(answers: OnboardingAnswers): boolean {
+  return Boolean(answers.giftRestrictions?.some((value) => value === "Аллергии или пищевые ограничения" || value === "Другое"));
+}
 
 export function onboardingQuestions(answers: OnboardingAnswers): OnboardingQuestion[] {
   const questions = [...base];
@@ -78,26 +104,30 @@ export function onboardingQuestions(answers: OnboardingAnswers): OnboardingQuest
   if (activity?.startsWith("Учусь") || activity === "Работаю и учусь" || (activity === "Другое" && answers.track === "Учёба")) questions.push(...student);
   if (activity === "Работаю" || activity === "Работаю и учусь" || (activity === "Другое" && answers.track === "Работа")) questions.push(...worker);
   if (activity === "Предприниматель / фрилансер" || (activity === "Другое" && answers.track === "Предпринимательство и фриланс")) questions.push(...business);
-  return questions;
+  return [...questions, ...gifts];
 }
 
 export function onboardingQuestionAnswered(question: OnboardingQuestion, answers: OnboardingAnswers): boolean {
   const value = answers[question.id];
+  if (question.optional && (value === undefined || value === "")) return true;
   return question.type === "text" ? typeof value === "string" && value.trim().length >= 2 && value.trim().length <= 40
+    : question.type === "textarea" ? typeof value === "string" && value.trim().length >= (question.optional ? 0 : 1) && value.trim().length <= (question.maxLength ?? 500)
     : question.type === "multiple" ? Array.isArray(value) && value.length > 0
     : typeof value === "string" && Boolean(question.options?.includes(value));
 }
 
 export function cleanOnboardingAnswers(answers: OnboardingAnswers): OnboardingAnswers {
   const visible = new Set(onboardingQuestions(answers).map((q) => q.id));
+  if (hasRestrictionDetails(answers)) visible.add("restrictionDetails");
   return Object.fromEntries(Object.entries(answers).filter(([key]) => visible.has(key as OnboardingKey))) as OnboardingAnswers;
 }
 
 export const saveOnboardingSchema = z.object({ answers: onboardingAnswersSchema, completed: z.boolean() }).strict().superRefine((input, ctx) => {
   if (input.completed) {
     for (const q of onboardingQuestions(input.answers)) {
-      if (!onboardingQuestionAnswered(q, input.answers)) ctx.addIssue({ code: "custom", path: ["answers", q.id], message: q.type === "text" ? "Укажите имя" : "Выберите хотя бы один вариант" });
+      if (!onboardingQuestionAnswered(q, input.answers)) ctx.addIssue({ code: "custom", path: ["answers", q.id], message: q.type === "text" ? "Укажите имя" : q.type === "textarea" ? "Напишите ответ" : "Выберите хотя бы один вариант" });
     }
   }
   if (input.answers.exams?.includes("Сейчас не готовлюсь") && input.answers.exams.length > 1) ctx.addIssue({ code: "custom", path: ["answers", "exams"], message: "Выберите экзамены или «Сейчас не готовлюсь»" });
+  if (input.answers.giftRestrictions?.includes("Нет ограничений") && input.answers.giftRestrictions.length > 1) ctx.addIssue({ code: "custom", path: ["answers", "giftRestrictions"], message: "Выберите ограничения или «Нет ограничений»" });
 });
