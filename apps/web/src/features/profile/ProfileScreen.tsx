@@ -35,6 +35,10 @@ function ProfileContent({ me }: { me: Me }) {
       <PageTitle>Профиль</PageTitle>
       <div className="flex flex-col gap-4">
         <ProfileForm me={me} />
+        <Card title="Твоя анкета подарков">
+          <p className="text-sm text-stone-700">Учёба, работа и увлечения — всё, что помогает узнать тебя лучше. Имя видно участникам групп, остальные ответы доступны только тебе.</p>
+          <Link href="/welcome?next=/profile" className="mt-3 inline-flex min-h-11 items-center font-semibold text-berry-700 underline">{me.onboarding?.completed ? "Изменить ответы" : "Заполнить анкету"}</Link>
+        </Card>
         {features.groupDiscovery && <QuestionnaireCard me={me} />}
         <EmailCard me={me} />
         <SessionCard />

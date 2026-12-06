@@ -6,6 +6,7 @@ import { MemberWithdrawal1764900000310 } from "../modules/groups/migrations/1764
 import { IdentityInit1764900000100 } from "../modules/identity/migrations/1764900000100-IdentityInit";
 import { NotificationsInit1764900000600 } from "../modules/notifications/migrations/1764900000600-NotificationsInit";
 import { ProfilesInit1764900000200 } from "../modules/profiles/migrations/1764900000200-ProfilesInit";
+import { ProfileOnboarding1796539000000 } from "../modules/profiles/migrations/1796539000000-ProfileOnboarding";
 import { CrossDomainForeignKeys1764900000900 } from "../shared/migrations/1764900000900-CrossDomainForeignKeys";
 import { SharedInit1764900000000 } from "../shared/migrations/1764900000000-SharedInit";
 
@@ -25,4 +26,5 @@ export const MIGRATIONS = [
   CrossDomainForeignKeys1764900000900,
   // Новые миграции — только в конец: порядок применённых не меняется.
   MemberWithdrawal1764900000310,
+  ProfileOnboarding1796539000000,
 ];

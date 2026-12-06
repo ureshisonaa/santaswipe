@@ -4,6 +4,8 @@ WORKDIR /app
 ENV NEXT_TELEMETRY_DISABLED=1
 
 FROM base AS web
+COPY packages/contracts/ packages/contracts/
+RUN pnpm --dir packages/contracts install --frozen-lockfile && pnpm --dir packages/contracts build
 COPY apps/web/ apps/web/
 WORKDIR /app/apps/web
 ARG API_DEV_ORIGIN=http://api.railway.internal:4000

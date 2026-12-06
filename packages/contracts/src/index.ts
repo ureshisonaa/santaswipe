@@ -6,3 +6,4 @@ export * from "./gift-chat";
 export * from "./notifications";
 export * from "./discovery";
 export * from "./errors";
+export * from "./onboarding";

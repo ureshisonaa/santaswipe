@@ -1,5 +1,5 @@
-import { Body, Controller, Delete, Get, HttpCode, Patch, Res } from "@nestjs/common";
-import { questionnaireSchema, updateProfileSchema, type Me } from "@santaswipe/contracts";
+import { Body, Controller, Delete, Get, HttpCode, Patch, Put, Res } from "@nestjs/common";
+import { questionnaireSchema, updateProfileSchema, saveOnboardingSchema, type Me } from "@santaswipe/contracts";
 import type { Response } from "express";
 import { AppConfig } from "../../bootstrap/config";
 import { CurrentUser } from "../../shared/auth.decorators";
@@ -22,14 +22,21 @@ export class AccountController {
   ) {}
 
   private async me(userId: string): Promise<Me> {
-    const [account, profile] = await Promise.all([this.identity.getAccount(userId), this.profiles.getPublicProfile(userId)]);
-    const me: Me = { ...account, profile };
+    const [account, profile, onboarding] = await Promise.all([this.identity.getAccount(userId), this.profiles.getPublicProfile(userId), this.profiles.getOnboarding(userId)]);
+    const me: Me = { ...account, profile, onboarding };
     if (this.config.features.groupDiscovery) me.questionnaire = await this.profiles.getQuestionnaire(userId);
     return me;
   }
 
   @Get()
   get(@CurrentUser() user: AuthUser) {
+    return this.me(user.id);
+  }
+
+  @Put("onboarding")
+  async saveOnboarding(@CurrentUser() user: AuthUser, @Body() body: unknown): Promise<Me> {
+    const input = parse(saveOnboardingSchema, body);
+    await this.profiles.saveOnboarding(user.id, input.answers, input.completed);
     return this.me(user.id);
   }
 

@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="330" height="280" viewBox="0 0 330 280">
+<defs><g id="s" stroke="#c0d3e9" stroke-width="1.5" fill="none" stroke-linecap="round"><path d="M0-20v40M-17-10l34 20M-17 10l34-20M0-13l-5-4m5 4 5-4M0 13l-5 4m5-4 5 4M-11-7l-6 2m6-2-1-6M11 7l6-2m-6 2 1 6M-11 7l-1 6m1-6-6-2M11-7l1-6m-1 6 6 2"/></g></defs>
+<g opacity=".12"><use href="#s" x="29" y="42"/><use href="#s" x="191" y="154" transform="rotate(10 191 154)"/><use href="#s" x="307" y="258"/><use href="#s" x="97" y="234" transform="translate(29 70) scale(.7)"/><use href="#s" x="270" y="52" transform="translate(80 20) scale(.65)"/></g>
+<g fill="#e9bc5c" opacity=".6"><path d="m116 31 2 5 6 1-5 3 2 6-5-3-5 3 2-6-5-3 6-1Z"/><path d="m39 176 1 3 4 1-3 2 1 4-3-2-4 2 1-4-3-2 4-1Z"/><path d="m280 116 2 4 4 1-3 3 1 4-4-2-4 2 1-4-3-3 4-1Z"/></g>
+<g fill="#c0d3e9" opacity=".23"><circle cx="74" cy="103" r="1.5"/><circle cx="236" cy="22" r="1.6"/><circle cx="144" cy="187" r="1.4"/><circle cx="275" cy="217" r="1.6"/><circle cx="10" cy="255" r="1.5"/></g></svg>

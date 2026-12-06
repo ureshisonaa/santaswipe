@@ -39,11 +39,13 @@ export interface PublicProfile {
   avatarPreset: AvatarPresetId;
 }
 
+import type { OnboardingState } from "@santaswipe/contracts";
 export interface Me {
   id: string;
   email: string;
   emailVerified: boolean;
   profile: PublicProfile;
+  onboarding?: OnboardingState;
 }
 
 export interface RegisterInput {

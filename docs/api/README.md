@@ -14,6 +14,7 @@ JSON camelCase. Пользователь берётся только из сес
 | POST /auth/email/request-verification | Запрос одноразовой ссылки с TTL 24 ч |
 | POST /auth/email/verify | Подтверждение адреса без автоматического входа |
 | GET /me; PATCH /me/profile; DELETE /me | Свои данные, готовый аватар, немедленный отзыв доступа и обезличивание |
+| PUT /me/onboarding | Личная анкета: `{answers, completed}`; черновик или завершение с проверкой всей выбранной ветки. Ответы возвращаются только владельцу в GET /me |
 | POST /groups; GET /groups | Создание организатором и список своих групп |
 | GET /groups/:id; PATCH /groups/:id | Разрешённые детали; правила меняет организатор до DRAWN |
 | POST /groups/:id/invites | Организатор создаёт приглашение |

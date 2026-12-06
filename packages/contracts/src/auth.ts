@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { AVATAR_PRESET_IDS, type PublicProfile } from "./common";
+import type { OnboardingState } from "./onboarding";
 import type { Questionnaire } from "./discovery";
 
 export const EMAIL_MAX = 254;
@@ -39,6 +40,7 @@ export interface Me {
   email: string;
   emailVerified: boolean;
   profile: PublicProfile;
+  onboarding: OnboardingState;
   /** P1a: появляется, только когда включён FEATURE_GROUP_DISCOVERY. */
   questionnaire?: Questionnaire;
 }

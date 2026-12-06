@@ -1,13 +1,12 @@
-import Link from "next/link";
+import { Brand } from "@/components/Brand";
 import type { ReactNode } from "react";
 
 export default function AuthLayout({ children }: { children: ReactNode }) {
   return (
-    <main className="mx-auto flex min-h-dvh w-full max-w-md flex-col justify-center gap-6 px-5 py-10">
-      <Link href="/" className="text-lg font-bold text-berry-700">
-        SantaSwipe
-      </Link>
-      {children}
+    <main className="auth-shell">
+      <Brand />
+      <div className="auth-panel">{children}</div>
+      <p className="auth-note">Чуть ближе к подаркам, которые радуют.</p>
     </main>
   );
 }

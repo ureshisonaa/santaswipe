@@ -2,6 +2,9 @@ import { Injectable } from "@nestjs/common";
 import {
   ERROR_CODES,
   MIN_INTERESTS,
+  cleanOnboardingAnswers,
+  type OnboardingAnswers,
+  type OnboardingState,
   type AvatarPresetId,
   type Dictionaries,
   type DictionaryItem,
@@ -73,6 +76,22 @@ export class ProfilesService extends ProfileDirectory implements AccountDeletion
     };
   }
 
+  async getOnboarding(userId: string): Promise<OnboardingState> {
+    const row = await one<{ onboarding_answers: OnboardingAnswers; onboarding_completed_at: unknown }>(this.db,
+      `SELECT onboarding_answers, onboarding_completed_at FROM profiles WHERE user_id = $1`, [userId]);
+    return { answers: row?.onboarding_answers ?? {}, completed: Boolean(row?.onboarding_completed_at) };
+  }
+
+  async saveOnboarding(userId: string, answers: OnboardingAnswers, completed: boolean): Promise<void> {
+    const clean = cleanOnboardingAnswers(answers);
+    await this.db.query(
+      `UPDATE profiles SET onboarding_answers = $2::jsonb,
+        onboarding_completed_at = CASE WHEN $3 THEN COALESCE(onboarding_completed_at, now()) ELSE NULL END,
+        name = COALESCE($4, name), updated_at = now() WHERE user_id = $1`,
+      [userId, JSON.stringify(clean), completed, clean.displayName ?? null],
+    );
+  }
+
   async getInterests(userIds: readonly string[], db: Queryable = this.db): Promise<Map<string, DictionaryItem[]>> {
     const result = new Map<string, DictionaryItem[]>();
     if (userIds.length === 0) return result;
@@ -139,7 +158,8 @@ export class ProfilesService extends ProfileDirectory implements AccountDeletion
     await tx.query(`DELETE FROM profile_interests WHERE user_id = $1`, [userId]);
     await tx.query(
       `UPDATE profiles SET name = $2, avatar_preset = $3, bio = '', city_id = NULL, format = NULL, goals = '{}',
-         can_help = '', want_learn = '', is_discoverable = false, questionnaire_completed_at = NULL, updated_at = now()
+         can_help = '', want_learn = '', is_discoverable = false, questionnaire_completed_at = NULL,
+         onboarding_answers = '{}', onboarding_completed_at = NULL, updated_at = now()
        WHERE user_id = $1`,
       [userId, DELETED_NAME, DEFAULT_AVATAR],
     );
