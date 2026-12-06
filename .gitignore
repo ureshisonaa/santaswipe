@@ -44,3 +44,6 @@ coverage/
 
 # Архивы
 *.zip
+
+# Генерируется next dev, в репозиторий не входит.
+apps/web/AGENTS.md
