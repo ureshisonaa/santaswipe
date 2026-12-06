@@ -1,14 +1,30 @@
 "use client";
 
-import { useEffect, useRef, useState, type KeyboardEvent, type PointerEvent, type ReactNode } from "react";
+import {
+  useEffect,
+  useImperativeHandle,
+  useRef,
+  useState,
+  type KeyboardEvent,
+  type PointerEvent,
+  type ReactNode,
+  type Ref,
+} from "react";
 import type { SwipeDecision } from "@/lib/api/contract";
 import { cn } from "@/lib/cn";
 import { decideSwipe, decisionForKey, dragRotation } from "./swipe";
 
-const EXIT_MS = 200;
+// Совпадает с duration-300 у класса вылета: решение применяем, когда карточка уже улетела.
+const EXIT_MS = 300;
 const DRAG_START_PX = 8;
 
+/** Кнопки под карточкой смахивают её с той же анимацией, что и жест. */
+export interface SwipeableCardHandle {
+  swipe: (decision: SwipeDecision) => void;
+}
+
 interface SwipeableCardProps {
+  ref?: Ref<SwipeableCardHandle>;
   label: string;
   disabled?: boolean;
   onDecide: (decision: SwipeDecision) => void;
@@ -25,7 +41,15 @@ function prefersReducedMotion(): boolean {
  * Карточка, которую можно смахнуть пальцем, мышью или стрелками. Кнопки под
  * карточкой делают то же самое — жест только ускоряет работу.
  */
-export function SwipeableCard({ label, disabled, onDecide, children, likeLabel = "Хочу вступить", className }: SwipeableCardProps) {
+export function SwipeableCard({
+  ref: handle,
+  label,
+  disabled,
+  onDecide,
+  children,
+  likeLabel = "Хочу вступить",
+  className,
+}: SwipeableCardProps) {
   const ref = useRef<HTMLDivElement>(null);
   const start = useRef<{ x: number; y: number; id: number } | null>(null);
   const last = useRef<{ x: number; t: number; v: number }>({ x: 0, t: 0, v: 0 });
@@ -37,6 +61,7 @@ export function SwipeableCard({ label, disabled, onDecide, children, likeLabel =
   const exitTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
 
   useEffect(() => () => clearTimeout(exitTimer.current), []);
+  useImperativeHandle(handle, () => ({ swipe: leave }));
 
   function leave(decision: SwipeDecision) {
     if (disabled || leaving) return;
@@ -109,13 +134,18 @@ export function SwipeableCard({ label, disabled, onDecide, children, likeLabel =
       onPointerDown={onPointerDown}
       onPointerMove={onPointerMove}
       onPointerUp={onPointerEnd}
-      onPointerCancel={() => { start.current = null; setDragging(false); setDx(0); }}
+      onPointerCancel={() => {
+        start.current = null;
+        setDragging(false);
+        setDx(0);
+      }}
       style={{ transform: `translateX(${offset}px) rotate(${dragRotation(offset, width)}deg)` }}
       className={cn(
         "relative min-h-[26rem] touch-pan-y select-none rounded-3xl border border-stone-200 bg-white p-5 shadow-md",
         "focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-pine-700",
-        !dragging && "motion-safe:transition-transform motion-safe:duration-200",
-        leaving && "opacity-0 motion-safe:transition-[transform,opacity]",
+        // Один transition на состояние: два класса transition перебивают друг друга, и прозрачность не анимируется.
+        !dragging && !leaving && "motion-safe:transition-transform motion-safe:duration-200",
+        leaving && "opacity-0 motion-safe:transition-[transform,opacity] motion-safe:duration-300 motion-safe:ease-out",
         dragging ? "cursor-grabbing" : "cursor-grab",
         className,
       )}

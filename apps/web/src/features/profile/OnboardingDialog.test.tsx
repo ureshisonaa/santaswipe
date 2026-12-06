@@ -10,7 +10,7 @@ const { replace } = vi.hoisted(() => ({ replace: vi.fn() }));
 vi.mock("next/navigation", () => ({ useRouter: () => ({ replace }) }));
 vi.mock("@/features/auth/api", () => ({ meKey: ["me"], useLogout: () => ({ isPending: false, mutate: vi.fn() }) }));
 vi.mock("@/lib/api/client", () => ({ apiFetch: vi.fn() }));
-const oldAnswers: OnboardingAnswers = { displayName: "Алия", age: "23–27", activity: "Работаю", day: "За компьютером", workField: "IT и технологии", workFormat: "Удалённо", workHobbies: ["Чтение"], workComfort: ["Гаджеты"] };
+const oldAnswers: OnboardingAnswers = { displayName: "Алия", age: "23–27", city: "Караганда", activity: "Работаю", day: "За компьютером", workField: "IT и технологии", workFormat: "Удалённо", workHobbies: ["Чтение"], workComfort: ["Гаджеты"] };
 const me: Me = { id: "test-onboarding", email: "test@example.invalid", emailVerified: false, profile: { name: "Алия", avatarPreset: "star" }, onboarding: { answers: oldAnswers, completed: false } };
 beforeEach(() => {
   Object.defineProperty(HTMLDialogElement.prototype, "showModal", { configurable: true, value() { this.setAttribute("open", ""); } });

@@ -6,7 +6,7 @@ beforeAll(async () => { ctx = await createTestApp(); });
 afterAll(async () => { await ctx?.close(); });
 const giftPreferences = { giftCategories: ["Книги", "Технологии и гаджеты"], giftStyle: "Практичный", giftDislikes: "Парфюм", handmade: "Нормально", giftRestrictions: ["Не хочу одежду"] };
 const student = {
-  displayName: "Алия", age: "19–22", activity: "Учусь в университете", day: "На учёбе",
+  displayName: "Алия", age: "19–22", city: "Караганда", activity: "Учусь в университете", day: "На учёбе",
   studyField: "IT и программирование", exams: ["IELTS / TOEFL"], studentHobbies: ["Программирование", "Музыка"], studentNeeds: ["Техника и аксессуары"],
   ...giftPreferences,
 };

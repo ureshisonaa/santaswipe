@@ -1,6 +1,19 @@
 import { z } from "zod";
 
 export const AGE_RANGES = ["До 15", "16–18", "19–22", "23–27", "28–35", "35+"] as const;
+// Те же города, что в справочнике cities: по городу подбираются люди и группы рядом.
+export const HOME_CITIES = [
+  "Алматы",
+  "Астана",
+  "Шымкент",
+  "Караганда",
+  "Актобе",
+  "Павлодар",
+  "Усть-Каменогорск",
+  "Атырау",
+  "Семей",
+  "Костанай",
+] as const;
 export const ACTIVITIES = [
   "Учусь в школе",
   "Учусь в колледже",
@@ -130,6 +143,7 @@ export const onboardingAnswersSchema = z
   .object({
     displayName: z.string().trim().min(2, "Имя — от 2 до 40 символов").max(40).optional(),
     age: z.enum(AGE_RANGES).optional(),
+    city: z.enum(HOME_CITIES).optional(),
     activity: z.enum(ACTIVITIES).optional(),
     day: z.enum(DAY).optional(),
     track: z.enum(TRACKS).optional(),
@@ -180,6 +194,14 @@ const base: OnboardingQuestion[] = [
     section: "Давай познакомимся",
   },
   { id: "age", title: "Сколько тебе лет?", options: AGE_RANGES, type: "single", section: "Давай познакомимся" },
+  {
+    id: "city",
+    title: "В каком городе ты живёшь?",
+    hint: "Покажем людей и группы из твоего города.",
+    options: HOME_CITIES,
+    type: "single",
+    section: "Давай познакомимся",
+  },
   {
     id: "activity",
     title: "Чем ты сейчас занимаешься?",

@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Button } from "@/components/Button";
 import { Card, PageTitle } from "@/components/Card";
 import { Field, Select } from "@/components/Field";
@@ -19,13 +19,12 @@ import {
 } from "@/lib/api/contract";
 import { useDiscoverableGroups, useSwipeGroup } from "./api";
 import { GroupCard } from "./GroupCard";
-import { SwipeableCard } from "./SwipeableCard";
+import { SwipeableCard, type SwipeableCardHandle } from "./SwipeableCard";
 
 // Сколько карточек должно оставаться в очереди, прежде чем дочитать страницу.
 const PREFETCH_AT = 3;
 
-const linkButton =
-  "inline-flex min-h-11 items-center justify-center rounded-xl px-4 text-sm font-semibold";
+const linkButton = "inline-flex min-h-11 items-center justify-center rounded-xl px-4 text-sm font-semibold";
 
 export function DiscoveryScreen() {
   const me = useMyQuestionnaire();
@@ -49,8 +48,8 @@ function QuestionnairePrompt() {
     <Card>
       <div className="flex flex-col gap-3">
         <p className="text-stone-800">
-          Расскажите, где вы живёте и чем увлекаетесь, — и мы покажем открытые группы с общими интересами.
-          Это займёт пару минут.
+          Расскажите, где вы живёте и чем увлекаетесь, — и мы покажем открытые группы с общими интересами. Это займёт
+          пару минут.
         </p>
         <Link href="/profile/questionnaire" className={`${linkButton} bg-berry-700 text-white hover:bg-berry-800`}>
           Заполнить анкету
@@ -76,6 +75,7 @@ function Deck({ questionnaire }: { questionnaire: Questionnaire }) {
   // дожидаясь ответа: при ошибке карточка вернётся.
   const [decided, setDecided] = useState<ReadonlySet<string>>(new Set());
   const [announcement, setAnnouncement] = useState("");
+  const swipeCard = useRef<SwipeableCardHandle>(null);
 
   const queue = feed.data?.pages.flatMap((page) => page.items).filter((g) => !decided.has(g.id)) ?? [];
   const { hasNextPage, isFetchingNextPage, fetchNextPage } = feed;
@@ -144,9 +144,13 @@ function Deck({ questionnaire }: { questionnaire: Questionnaire }) {
           <div className="relative">
             {/* Следующая карточка выглядывает снизу: видно, что лента не кончилась. */}
             {queue[1] && (
-              <div aria-hidden className="absolute inset-x-3 -bottom-2 h-full rounded-3xl border border-stone-200 bg-white" />
+              <div
+                aria-hidden
+                className="absolute inset-x-3 -bottom-2 h-full rounded-3xl border border-stone-200 bg-white"
+              />
             )}
             <SwipeableCard
+              ref={swipeCard}
               key={top.id}
               label={top.name}
               disabled={swipe.isPending}
@@ -157,10 +161,10 @@ function Deck({ questionnaire }: { questionnaire: Questionnaire }) {
           </div>
 
           <div className="mt-2 grid grid-cols-2 gap-3">
-            <Button variant="secondary" disabled={swipe.isPending} onClick={() => decide(top, "SKIP")}>
+            <Button variant="secondary" disabled={swipe.isPending} onClick={() => swipeCard.current?.swipe("SKIP")}>
               Пропустить
             </Button>
-            <Button disabled={swipe.isPending} onClick={() => decide(top, "LIKE")}>
+            <Button disabled={swipe.isPending} onClick={() => swipeCard.current?.swipe("LIKE")}>
               Хочу вступить
             </Button>
           </div>

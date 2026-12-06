@@ -1,75 +1,47 @@
 "use client";
 
+import Image from "next/image";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { Button } from "@/components/Button";
-import { Loading } from "@/components/States";
+import { EmptyState, Loading } from "@/components/States";
 import { useMe } from "@/features/auth/api";
-import { SwipeableCard } from "@/features/discovery/SwipeableCard";
+import { SwipeableCard, type SwipeableCardHandle } from "@/features/discovery/SwipeableCard";
 import type { SwipeDecision } from "@/lib/api/contract";
-import { demoCatalog, type DemoCard, type DemoMode, type DemoPerson } from "./catalog";
+import {
+  DEMO_CITY,
+  demoCatalog,
+  matchGroup,
+  type DemoCard,
+  type DemoGroup,
+  type DemoMode,
+  type DemoPlace,
+} from "./catalog";
 import { applyDemoDecision, emptyDemoSession, restoreDemoSession, type DemoSession } from "./session";
 
-function Portrait({ person }: { person: DemoPerson }) {
-  const style = person.portrait % 3;
+function PlacePhoto({ place, label }: { place: DemoPlace; label?: string }) {
   return (
-    <svg viewBox="0 0 320 200" className="demo-portrait" aria-hidden="true">
-      <circle cx="160" cy="94" r="78" fill="#fff7ea" opacity=".6" />
-      <path d="M68 204c3-51 40-73 92-73s89 22 92 73" fill={person.portrait % 2 ? "#153b60" : "#ce0920"} />
-      <path d="M144 124h32v34c-7 14-25 14-32 0Z" fill="#dba783" />
-      {style === 2 && <path d="M115 75c0-63 93-63 93 0v70h-93Z" fill="#3c2b2a" />}
-      <ellipse cx="160" cy="85" rx="39" ry="47" fill="#e9bc99" />
-      {style === 0 ? (
-        <path d="M120 82c-12-43 11-66 41-66 40 0 55 37 36 67l-9-33c-30 17-45 3-45 3l-15 32Z" fill="#423130" />
-      ) : style === 1 ? (
-        <path d="M120 72c-8-35 18-57 46-55 31 1 47 24 35 57l-14-25c-18 13-38 8-48 5Z" fill="#322d32" />
-      ) : (
-        <path d="M121 73c0-58 84-59 82 2l-18-29c-13 17-33 23-64 27" fill="#3c2b2a" />
-      )}
-      <g fill="#3c2b2a">
-        <circle cx="147" cy="86" r="2.8" />
-        <circle cx="174" cy="86" r="2.8" />
-      </g>
-      <path d="M150 108q11 9 22-1" fill="none" stroke="#ae6c5b" strokeWidth="3" strokeLinecap="round" />
-      <path d="m131 150 29 25 30-25" fill="none" stroke="#fff7ea" strokeWidth="8" />
-      <g fill="#fff7ea">
-        <path d="m65 43 3 9 10 2-8 6 2 10-7-6-9 5 3-10-8-6 10-1Z" />
-        <path d="m264 108 2 6 6 1-5 4 2 7-5-4-6 3 2-6-5-5 7-1Z" />
-      </g>
-      <text x="245" y="50" fontSize="32" fill="#08264d" opacity=".22">
-        ✧
-      </text>
-    </svg>
-  );
-}
-
-function DemoArtwork({ card }: { card: DemoCard }) {
-  return (
-    <div className="demo-card-art" style={{ backgroundColor: card.color }}>
-      <span className="demo-fixture-label">{card.kind === "person" ? "Вымышленный профиль" : "Тестовая группа"}</span>
-      {card.kind === "person" ? (
-        <Portrait person={card} />
-      ) : (
-        <div className="demo-group-art" aria-hidden="true">
-          <span>{card.symbol}</span>
-          <div>
-            <i>✦</i>
-            <i>♡</i>
-            <i>✧</i>
-          </div>
-        </div>
-      )}
-    </div>
+    <figure className="demo-card-art">
+      <Image src={place.photo} alt="" fill sizes="(max-width: 600px) 100vw, 460px" draggable={false} />
+      {label && <span className="demo-fixture-label">{label}</span>}
+      <figcaption className="demo-place-caption">
+        <span>{place.name}</span>
+        {/* Подпись автора и лицензии обязательна для фото с Wikimedia Commons. */}
+        <a href={place.source} target="_blank" rel="noreferrer" onPointerDown={(event) => event.stopPropagation()}>
+          Фото: {place.credit}
+        </a>
+      </figcaption>
+    </figure>
   );
 }
 
 function DemoCardContent({ card }: { card: DemoCard }) {
   return (
     <>
-      <DemoArtwork card={card} />
+      <PlacePhoto place={card.place} label={card.kind === "person" ? "Вымышленный профиль" : "Тестовая группа"} />
       <div className="demo-card-body">
         <p className="demo-location">
-          {card.city} · {card.kind === "person" ? "Человек, с которым есть о чём поговорить" : card.format}
+          {DEMO_CITY} · {card.kind === "person" ? `Любимое место — ${card.place.name}` : card.format}
         </p>
         <h2 aria-label={card.kind === "person" ? `${card.name}, ${card.age}` : card.name}>
           {card.name}
@@ -88,20 +60,11 @@ function DemoCardContent({ card }: { card: DemoCard }) {
             <p>{card.canShare}</p>
             <span>Хочу узнать</span>
             <p>{card.wantsToLearn}</p>
+            <span>Участвует в группе</span>
+            <p>«{matchGroup(card).name}»</p>
           </div>
         ) : (
-          <dl className="demo-group-facts">
-            <div>
-              <dt>Компания</dt>
-              <dd>
-                {card.members} из {card.capacity}
-              </dd>
-            </div>
-            <div>
-              <dt>Подарок</dt>
-              <dd>{card.budget}</dd>
-            </div>
-          </dl>
+          <GroupFacts group={card} />
         )}
         {card.kind === "person" && (
           <p className="demo-gift-wish">
@@ -110,6 +73,27 @@ function DemoCardContent({ card }: { card: DemoCard }) {
         )}
       </div>
     </>
+  );
+}
+
+function GroupFacts({ group }: { group: DemoGroup }) {
+  return (
+    <dl className="demo-group-facts">
+      <div>
+        <dt>Где встречаемся</dt>
+        <dd>{group.place.name}</dd>
+      </div>
+      <div>
+        <dt>Компания</dt>
+        <dd>
+          {group.members} из {group.capacity}
+        </dd>
+      </div>
+      <div>
+        <dt>Подарок</dt>
+        <dd>{group.budget}</dd>
+      </div>
+    </dl>
   );
 }
 
@@ -124,6 +108,7 @@ function MatchResult({
   onReplay: () => void;
   onOther: () => void;
 }) {
+  const group = matchGroup(card);
   const dialog = useRef<HTMLDialogElement>(null);
   const resultHeading = useRef<HTMLHeadingElement>(null);
   useEffect(() => {
@@ -139,15 +124,16 @@ function MatchResult({
         <h2 ref={resultHeading} tabIndex={-1}>
           Твой демомэтч
         </h2>
-        <p className="demo-result-name">{card.name}</p>
+        <p className="demo-result-name">Группа «{group.name}»</p>
         <p>
+          {card.kind === "person" ? `Там тебя ждёт ${card.name}. ` : ""}
           {likes > 0
             ? "Случайная карточка из тех, что тебе понравились."
             : "Ты пропустил все карточки — показываем случайный пример совпадения."}
         </p>
-        <div className="demo-conversation">
-          <span>Повод для первого разговора</span>
-          <p>«{card.conversation}»</p>
+        <div className="demo-match-group">
+          <PlacePhoto place={group.place} />
+          <GroupFacts group={group} />
         </div>
         <div className="demo-result-actions">
           <Button onClick={onOther}>{card.kind === "person" ? "Посмотреть группы" : "Познакомиться с людьми"}</Button>
@@ -169,8 +155,16 @@ function MatchResult({
           <h2 id="demo-match-title">Это мэтч!</h2>
         </div>
         <div className="demo-match-body">
-          <h3>{card.name}</h3>
-          <p>{card.kind === "person" ? `${card.city} · ${card.role}` : `${card.city} · ${card.format}`}</p>
+          <h3>Группа «{group.name}»</h3>
+          <p>
+            {DEMO_CITY} · {group.place.name}
+            {card.kind === "person" && (
+              <>
+                <br />
+                Там тебя ждёт {card.name}
+              </>
+            )}
+          </p>
           <p>
             Один подарок — новое знакомство.
             <br />
@@ -189,6 +183,14 @@ function MatchResult({
 export function DemoDiscoveryScreen() {
   const me = useMe();
   if (!me.data) return <Loading />;
+  const city = me.data.onboarding?.answers.city;
+  if (city !== DEMO_CITY) {
+    return (
+      <EmptyState title={city ? `В городе ${city} пока нет демокарточек` : "Укажите город в анкете"}>
+        Мы показываем людей и группы только из вашего города. Сейчас демолента работает в Караганде.
+      </EmptyState>
+    );
+  }
   return <DemoSessionScreen key={me.data.id} userId={me.data.id} />;
 }
 
@@ -208,6 +210,7 @@ function DemoSessionScreen({ userId }: { userId: string }) {
   const [session, setSession] = useState(stored.session);
   const [persistent, setPersistent] = useState(stored.persistent);
   const [announcement, setAnnouncement] = useState("");
+  const swipeCard = useRef<SwipeableCardHandle>(null);
   const mode = session.activeMode;
 
   function save(next: DemoSession) {
@@ -257,8 +260,8 @@ function DemoSessionScreen({ userId }: { userId: string }) {
       <div className="demo-intro">
         <span aria-hidden="true">✧</span>
         <p>
-          10 вымышленных людей и 10 тестовых групп. Свайпай, выбирай то, что нравится, — в конце каждой ленты тебя ждёт
-          случайный демомэтч.
+          10 вымышленных людей и 10 тестовых групп Караганды. Свайпай, выбирай то, что нравится, — в конце каждой ленты
+          тебя ждёт случайный демомэтч.
         </p>
       </div>
       <div className="demo-tabs" aria-label="Выбор ленты">
@@ -301,6 +304,7 @@ function DemoSessionScreen({ userId }: { userId: string }) {
               <div className="demo-card-stack">
                 <div className="demo-card-shadow" aria-hidden="true" />
                 <SwipeableCard
+                  ref={swipeCard}
                   key={top.id}
                   label={`${top.name}. ${mode === "people" ? "Тестовый профиль" : "Тестовая группа"}`}
                   likeLabel="Нравится"
@@ -311,10 +315,10 @@ function DemoSessionScreen({ userId }: { userId: string }) {
                 </SwipeableCard>
               </div>
               <div className="demo-swipe-buttons">
-                <button type="button" aria-label="Пропустить карточку" onClick={() => decide(top.id, "SKIP")}>
+                <button type="button" aria-label="Пропустить карточку" onClick={() => swipeCard.current?.swipe("SKIP")}>
                   <span aria-hidden="true">×</span>Пропустить
                 </button>
-                <button type="button" aria-label="Карточка нравится" onClick={() => decide(top.id, "LIKE")}>
+                <button type="button" aria-label="Карточка нравится" onClick={() => swipeCard.current?.swipe("LIKE")}>
                   <span aria-hidden="true">♡</span>Нравится
                 </button>
               </div>
@@ -376,7 +380,7 @@ function DemoSessionScreen({ userId }: { userId: string }) {
                     </span>
                     <div>
                       <strong>{card.name}</strong>
-                      <p>{card.city}</p>
+                      <p>{card.place.name}</p>
                     </div>
                     <i aria-hidden="true">♡</i>
                   </li>
