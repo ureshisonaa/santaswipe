@@ -18,3 +18,32 @@ Thumbs.db
 backups/
 *.dump
 *.sql.gz
+
+# Additional frontend exclusions from R2 archive
+# Зависимости и сборка
+node_modules/
+dist/
+.next/
+out/
+*.tsbuildinfo
+coverage/
+
+# Секреты: в репозитории только .env.example
+.env
+.env.*
+!.env.example
+
+# Локальная база pnpm dev:local
+.data/
+
+# Система и редакторы
+.DS_Store
+.idea/
+.vscode/
+*.log
+
+# Архивы
+*.zip
+
+# Генерируется next dev, в репозиторий не входит.
+apps/web/AGENTS.md

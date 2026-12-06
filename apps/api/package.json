@@ -1,0 +1,43 @@
+{
+  "name": "@santaswipe/api",
+  "version": "0.1.0",
+  "private": true,
+  "description": "REST API и worker SantaSwipe (модульный монолит на NestJS).",
+  "scripts": {
+    "prebuild": "pnpm --dir ../../packages/contracts build",
+    "build": "tsc -p tsconfig.build.json",
+    "start": "node --env-file-if-exists=.env dist/main.js",
+    "start:worker": "node --env-file-if-exists=.env dist/worker.js",
+    "migrate": "node --env-file-if-exists=.env dist/migrate.js",
+    "dev": "pnpm build && node --env-file-if-exists=.env --enable-source-maps dist/main.js",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "vitest run",
+    "dev:local": "pnpm build && node --env-file-if-exists=.env --enable-source-maps dist/dev/local.js"
+  },
+  "dependencies": {
+    "@nestjs/common": "11.2.12",
+    "@nestjs/core": "11.2.12",
+    "@nestjs/platform-express": "11.2.12",
+    "@node-rs/argon2": "2.2.2",
+    "@santaswipe/contracts": "link:../../packages/contracts",
+    "cookie-parser": "1.4.7",
+    "pg": "8.23.1",
+    "reflect-metadata": "0.2.2",
+    "rxjs": "7.8.2",
+    "typeorm": "0.3.31",
+    "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "@electric-sql/pglite": "0.3.16",
+    "@nestjs/testing": "11.2.12",
+    "@swc/core": "1.16.22",
+    "@types/cookie-parser": "1.4.10",
+    "@types/express": "5.0.6",
+    "@types/node": "24.19.4",
+    "@types/supertest": "6.0.3",
+    "supertest": "7.3.2",
+    "typescript": "5.9.3",
+    "unplugin-swc": "1.6.0",
+    "vitest": "3.2.7"
+  }
+}
