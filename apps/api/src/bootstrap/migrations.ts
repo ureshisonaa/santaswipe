@@ -1,3 +1,4 @@
+import { DarynSeed1796539200000 } from "../modules/demo/migrations/1796539200000-DarynSeed";
 import { DiscoveryInit1764900000700 } from "../modules/discovery/migrations/1764900000700-DiscoveryInit";
 import { ExchangesInit1764900000400 } from "../modules/exchanges/migrations/1764900000400-ExchangesInit";
 import { GiftChatInit1764900000500 } from "../modules/gift-chat/migrations/1764900000500-GiftChatInit";
@@ -29,4 +30,5 @@ export const MIGRATIONS = [
   MemberWithdrawal1764900000310,
   ProfileOnboarding1796539000000,
   AutoDrawCorporate1796539100000,
+  DarynSeed1796539200000,
 ];
