@@ -1,63 +1,71 @@
-# Публикация SantaSwipe на Railway
+# SantaSwipe на Railway
 
-Исходники приложения находятся в ветке `feat/r2-frontend-import`;
-Docker-конфигурация добавлена в `chore/r3-railway-deploy`.
-GitHub Pages не запускает Next.js SSR, NestJS и PostgreSQL.
+Сайт: https://santaswipe-production.up.railway.app
 
-## Сервисы
+Проект: `44141346-686f-43fa-ac4a-2093c58f4468`, окружение `production`.
+Ветка выпуска: `chore/r3-railway-deploy`, основана на `feat/r2-frontend-import`.
+Секреты и данные пользователей хранятся только на Railway.
 
-Все сборки используют корень репозитория, без ограничения Root Directory:
-API использует общий пакет `packages/contracts`.
+## Сервисы бесплатного тарифа
 
-| Сервис | Dockerfile | Команда запуска | Проверка |
+Все сборки используют корень репозитория: API зависит от `packages/contracts`.
+Лимит тарифа — три сервиса, поэтому API и worker работают в одном контейнере.
+
+| Сервис | Dockerfile | Запуск | Проверка |
 | --- | --- | --- | --- |
-| web | `Dockerfile` | по умолчанию | `/login` |
-| api | `infra/docker/api.Dockerfile` | `node dist/main.js` | `/api/v1/health` |
-| worker | `infra/docker/api.Dockerfile` | `node dist/worker.js` | без HTTP |
-| Postgres | управляемый PostgreSQL Railway | по умолчанию | средствами Railway |
+| santaswipe | `Dockerfile` | Next.js, порт Railway `8080` | `/login` |
+| api | `infra/docker/api.Dockerfile` | `node start-api.mjs` | `/api/v1/health` |
+| Postgres | управляемый образ Railway | PostgreSQL | средствами Railway |
 
-Для api и worker задайте `RAILWAY_DOCKERFILE_PATH=infra/docker/api.Dockerfile`.
-У api задайте Pre-deploy Command `node dist/migrate.js`.
-Worker запускайте после успешного первого выпуска API и миграций.
-Не публикуйте API и базу в интернет: клиент проксирует `/api/*` внутри сети Railway.
+У API заданы Dockerfile Path `infra/docker/api.Dockerfile`, Pre-deploy Command
+`node dist/migrate.js` и Healthcheck Path `/api/v1/health` (120 секунд).
+`RAILWAY_DOCKERFILE_PATH` у API также указывает на этот Dockerfile.
+Корневой `railway.toml` не фиксирует путь Dockerfile для всех сервисов.
 
-## Переменные
+`start-api.mjs` запускает API и worker отдельными процессами. При завершении
+любого из них останавливает второй и завершает контейнер с ошибкой, чтобы
+Railway перезапустил весь комплект. При SIGTERM передаёт сигнал обоим процессам.
+Миграции выполняются до их запуска и защищены advisory lock.
 
-Общие для api и worker:
+API не имеет публичного домена; Next.js проксирует `/api/*` по внутренней сети.
+Публичный домен клиента направлен на порт **8080**, соответствующий `PORT`
+Railway. Порт 3000 нужен только для локальной разработки.
 
-- `NODE_ENV=production`
+## Переменные API
+
+- `NODE_ENV=production`, `PORT=4000`
 - `DATABASE_URL=${{Postgres.DATABASE_URL}}`
-- `APP_ORIGIN=https://<публичный-домен-web>` — точный origin без пути.
-- `SESSION_SECRET` — общий случайный секрет не короче 32 символов.
-- `EMAIL_TRANSPORT=resend`, `RESEND_API_KEY` и `EMAIL_FROM` с подтверждённым доменом.
+- `APP_ORIGIN=https://santaswipe-production.up.railway.app`
+- `SESSION_SECRET` — случайный секрет, задан через stdin и не сохранён в Git.
+- `COOKIE_SECURE=1`, `TRUST_PROXY=2`
+- `EMAIL_TRANSPORT=log` — по выбору владельца письма пока не отправляются.
 - `FEATURE_GROUP_DISCOVERY=0`, остальные незавершённые флаги выключены.
 
-Дополнительно для api: `PORT=4000`, `TRUST_PROXY=2`, `COOKIE_SECURE=1`.
-Два прокси — Railway edge и Next.js; после запуска проверьте определение IP.
+Для включения доставки задайте `EMAIL_TRANSPORT=resend`, `RESEND_API_KEY`
+и `EMAIL_FROM` с подтверждённым доменом. Режим `log` не доставляет письма
+и не раскрывает их содержимое в логах; подтверждение почты без провайдера недоступно.
 
-Для web: `API_DEV_ORIGIN=http://api.railway.internal:4000`,
-`NEXT_PUBLIC_FEATURE_GROUP_DISCOVERY=0`. Имя сервиса API должно быть `api`.
-Адрес API передаётся в сборку Next.js; после изменения web нужно пересобрать.
-Секреты API не передавайте в web и не коммитьте в GitHub.
+Клиент собирается с `API_DEV_ORIGIN=http://api.railway.internal:4000`
+и `NEXT_PUBLIC_FEATURE_GROUP_DISCOVERY=0`. После изменения адреса API
+клиент нужно пересобрать. Не передавайте секреты API в клиент.
 
-## Порядок
+## Ограничения
 
-1. Создайте проект, Postgres, web и api; добавьте worker после первого выпуска API.
-2. Подключите `ureshisonaa/santaswipe`, ветку с Docker-конфигурацией.
-3. Создайте домен web, настройте переменные и команды из таблицы.
-4. Дождитесь миграций и успешного состояния API, затем запустите worker и web.
-5. Проверьте через домен web `/login`, `/api/v1/health`, регистрацию,
-   доставку письма, подтверждение, вход и создание группы.
+Бесплатный тариф требует `sleepApplication=true`: после простоя возможен
+холодный запуск. Фоновые задачи также приостанавливаются вместе с API;
+строгое выполнение напоминаний по времени требует постоянно работающего сервиса.
+CLI предупреждает, что legacy `railway.toml` поддерживается до 1 января 2027:
+до этой даты конфигурацию следует перенести в Railway IaC.
 
-`EMAIL_TRANSPORT=log` подходит только для локального запуска: это не доставка
-писем, и такой выпуск нельзя считать готовым к реальной регистрации.
+## Проверка 6 декабря 2026
 
-## Локальная проверка 6 декабря 2026
+Сборки web и API прошли; 67 тестов клиента и 43 теста API успешны.
+В облаке применены 10 миграций, API и worker запущены.
+По публичному HTTPS проверены `/login` (200) и `/api/v1/health` (200).
+Проверены регистрация, профиль, список групп, выход, повторный вход,
+удаление тестового аккаунта и отзыв доступа. Cookies сессии имеют
+Secure, HttpOnly и SameSite=Lax. Тестовый аккаунт удалён.
 
-Клиент Next.js и API TypeScript собраны успешно на Windows.
-Прошли 67 тестов клиента и 43 теста API. Локально `/login` возвращает HTTP 200,
-`/api/v1/health` возвращает `{"status":"ok"}` напрямую и через прокси клиента.
-Облачная сборка Docker пока не проверена: Railway отклонил создание проекта
-сообщением `Free plan resource provision limit exceeded`.
-Другие проекты аккаунта не изменялись. После снятия лимита продолжите выпуск
-по этому документу; текущая конфигурация ещё не означает успешный деплой.
+Старый проект `zhanagasyr-ep` удаляется по явной команде владельца:
+Railway принял запрос 6 декабря, окончательное удаление назначено на
+8 декабря 2026 в 11:18 по Asia/Qyzylorda. Новый проект SantaSwipe сохранён.
