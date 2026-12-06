@@ -7,6 +7,7 @@ import { Button } from "@/components/Button";
 import { Card, PageTitle } from "@/components/Card";
 import { Field, Input } from "@/components/Field";
 import { EmptyState, ErrorState, InlineError, Loading } from "@/components/States";
+import { DarynEventCard } from "@/features/showcase/DarynEventCard";
 import type { GroupSummary } from "@/lib/api/contract";
 import { formatDate, formatMoney, plural } from "@/lib/format";
 import { useJoinByInvite, useMyGroups } from "./api";
@@ -19,6 +20,7 @@ export function GroupsScreen() {
     <>
       <PageTitle>Мои группы</PageTitle>
       <div className="flex flex-col gap-4">
+        <DarynEventCard />
         <Link
           href="/groups/new"
           className="inline-flex min-h-11 items-center justify-center rounded-xl bg-berry-700 px-4 font-semibold text-white hover:bg-berry-800"

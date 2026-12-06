@@ -4,6 +4,7 @@ import Link from "next/link";
 import { Avatar } from "@/components/Avatar";
 import { PageTitle } from "@/components/Card";
 import { EmptyState, ErrorState, Loading } from "@/components/States";
+import { SiteMessages } from "@/features/showcase/SiteMessages";
 import type { GiftChatSummary } from "@/lib/api/contract";
 import { formatMessageTime } from "@/lib/format";
 import { useGiftChats } from "./api";
@@ -21,6 +22,7 @@ export function ChatsScreen() {
   return (
     <>
       <PageTitle>Сообщения</PageTitle>
+      <SiteMessages />
       {chats.data.items.length === 0 ? (
         <EmptyState title="Чатов пока нет">Они появятся после жеребьёвки в любой из ваших групп.</EmptyState>
       ) : (

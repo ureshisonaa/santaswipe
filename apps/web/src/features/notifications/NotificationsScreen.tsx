@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { PageTitle } from "@/components/Card";
 import { EmptyState, ErrorState, Loading } from "@/components/States";
+import { DarynEventCard } from "@/features/showcase/DarynEventCard";
 import type { AppNotification } from "@/lib/api/contract";
 import { cn } from "@/lib/cn";
 import { formatMessageTime } from "@/lib/format";
@@ -16,6 +17,9 @@ export function NotificationsScreen() {
   return (
     <>
       <PageTitle>Уведомления</PageTitle>
+      <div className="mb-4">
+        <DarynEventCard />
+      </div>
       {notifications.isPending && <Loading />}
       {notifications.isError && <ErrorState error={notifications.error} onRetry={() => notifications.refetch()} />}
       {notifications.data &&
